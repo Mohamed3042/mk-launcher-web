@@ -6,7 +6,7 @@ import * as H from "./host-rules.js";
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const ALLOW = "microphone; camera; autoplay; fullscreen; clipboard-read; clipboard-write; display-capture; screen-wake-lock; picture-in-picture";
 
-export function createHost({ esc, g, toast }) {
+export function createHost({ esc, g, toast, onBack }) {
   const layer = H.createLayer();
   const store = globalThis.localStorage;
   const root = document.createElement("div");
@@ -79,6 +79,7 @@ export function createHost({ esc, g, toast }) {
     hideTimer = setTimeout(() => { if (!layer.state.open) root.hidden = true; }, 260);
     if (keyboard) returnFocus?.focus?.({ preventScroll: true });
     else document.activeElement?.blur?.();
+    onBack?.();
     return true;
   }
 

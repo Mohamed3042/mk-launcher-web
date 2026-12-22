@@ -9,6 +9,8 @@ import { createWaiting } from "./waiting.js";
 import * as source from "./source.js";
 import { connectHtml, saveKey } from "./connect.js";
 import { createHost } from "./host.js";
+import { createLarder } from "./larder.js";
+import { visitIn, visitOut, freshSince, needsOwner } from "./larder-rules.js";
 import * as HR from "./host-rules.js";
 import * as HM from "./home-rules.js";
 import * as CR from "./changes-rules.js";
@@ -126,7 +128,8 @@ const isPhone = () => !matchMedia("(min-width: 760px)").matches || matchMedia("(
 const openMode = (app) => HR.openMode(app, { backup: BACKUP, phone: isPhone(), pref: HR.readPref(globalThis.localStorage) });
 function openInside(app) {
   if ($("#panel").classList.contains("on")) closePanel();
-  host.open(app, appIcon(app, "lg"));
+  host.open(app, appIcon(app, "lg")); // first, so the app loads at once; the tar only covers and tears open over it
+  if (larderOn()) larder?.openInside(app.id);
   recordRecent(app.id);
 }
 function statusEl(app, always = false) {
@@ -193,9 +196,9 @@ function section(title, meta, body, extra = "") {
 const reels = createReels({ $, $$, esc, g, api, post, toast, copy, openPanel, closePanel });
 const settings = createSettings({ $, esc, g, api, post, toast, ago, theme: () => localGet("theme", "auto"),
   setTheme: (v) => { localSet("theme", v); applyTheme(); },
-  look: ink.skin, setLook: (v) => { ink.setSkin(v); },
+  look: ink.skin, setLook: (v) => { ink.setSkin(v); if (v !== "tar") larder?.free(); keepLook(); },
   inside: { phone: isPhone, get: () => HR.readPref(globalThis.localStorage), set: (on) => HR.writePref(globalThis.localStorage, on) } }, reels);
-const host = createHost({ esc, g, toast });
+const host = createHost({ esc, g, toast, onBack: () => { if (larderOn()) larder?.comeBack(); } });
 const cinema = createCinema({ $, $$, esc, g, api, post, toast, ago, openPanel, greyBtn, offlineBar, localGet, localSet, backup: BACKUP, owner: source.OWNER,
   redraw: () => { if (S.route === "cinema" && !S.q) render(); } });
 const asOf = (lang) => (BACKUP ? source.asOf(S.snapAt, Date.now(), lang) : ""); // the backup pages' one quiet line
@@ -209,6 +212,7 @@ const views = {
   // Home (the owner's Milk concept, 28 Oct 2026): a golden-hour photo header, his main app on glass over it, pinned
   // apps, the plans, Today's focus and Recent activity; What changed beside them on a wide screen.
   home() {
+    if (larderOn()) { S.after.push(mountLarder); return `<div class="home larder-home"><div class="larder-slot"></div><div class="larder-below"></div></div>`; }
     const pins = S.pins.map((id) => S.byId[id]).filter(Boolean);
     const main = pins[0] || S.recents.map((r) => S.byId[r.id]).find(Boolean); // his main app: the first pin, else the last one opened
     const down = S.apps.filter((a) => a.type === "app" && ["down", "starting"].includes(stateOf(a)));
@@ -329,6 +333,48 @@ const views = {
   },
 };
 
+// The third look's Home: every app hangs in the web (larder.js); under it, calm plates with the rest of Home.
+let larder = null;
+const larderOn = () => S.route === "home" && ink.skin() === "tar";
+const visits = { get: () => localGet("visit", null), set: (v) => localSet("visit", v) };
+S.visit = visitIn(visits, Date.now());
+/** the look's pictures and fonts are kept for offline only on a device that wears it (sw.js) */
+function keepLook() { if (ink.skin() === "tar") navigator.serviceWorker?.ready.then((r) => r.active?.postMessage("keep-look")); }
+navigator.serviceWorker?.addEventListener("controllerchange", keepLook);
+function mountLarder() {
+  larder ??= createLarder({ esc, title: "MK Launcher", corner: !BACKUP, summary: summaryHtml, icon: (a) => appIcon(a), state: stateOf, word: statusWord,
+    how: (a) => (pcOnly(a) ? "grey" : stateOf(a) === "down" && S.canStart[a.id] && !BACKUP ? "start" : "open"),
+    phone: () => innerWidth < 760, online: () => S.online || !S.loaded, busy: () => host.isOpen(), dragged: () => { S.longPressed = false; },
+    top: (phone) => (phone ? 76 + safe("--safe-t") : 92), bottom: (phone) => (phone ? 118 + safe("--safe-b") : 0) });
+  const slot = $(".larder-slot"); if (slot) larder.mount(slot);
+  paintLarder();
+}
+const safe = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+/** the larder and the plates under it, without taking the web down */
+function paintLarder() {
+  const below = $(".larder-below"); if (!below || !larder) return;
+  const states = Object.fromEntries(S.apps.map((a) => [a.id, stateOf(a)]));
+  larder.set({ apps: S.apps, byId: S.byId, groups: S.groups, pins: S.pins, edit: S.editPins && !BACKUP,
+    fresh: freshSince({ apps: S.apps, repos: S.github?.repos, shots: S.shots.changes, since: S.visit.last }),
+    needs: S.online && S.loaded && !BACKUP ? needsOwner({ pins: S.pins, apps: S.apps, states, changes: S.changes, now: Date.now() }) : null });
+  const items = S.q ? searchItems() : [], apps = items.filter((i) => i.kind === "app"), rest = items.filter((i) => i.kind !== "app");
+  if (S.q) S.results = [...apps, ...rest];
+  larder.search(S.q, apps.map((i) => i.app.id));
+  below.innerHTML = S.q ? larderResults(apps.length, rest) : larderBelow(); // plates only: nothing here holds the keyboard for long
+}
+function larderResults(before, rest) {
+  if (!S.results.length) return `<div class="note">${g("search")}<div>Nothing matches “${esc(S.q)}”.</div></div>`;
+  return rest.length ? `<div class="section"><div class="section-head"><h2>${before ? "Also" : "Results"}</h2><span class="meta">${rest.length} in plans, programs and repos</span></div><div class="rows">${resultRows(rest, before)}</div></div>` : "";
+}
+function larderBelow() {
+  const wline = waiting.homeLine(), pair = plans.homeFocus() + homeActivity();
+  return `${offlineBar()}<div class="larder-tools">${pinTools()}</div>
+    ${wline ? `<a class="home-waiting" href="#/waiting">${g("tack")}<span>${esc(wline)}</span>${g("chevron-right")}</a>` : ""}${plans.homeRail()}
+    <div class="larder-more">${pair ? `<div class="home-pair">${pair}</div>` : ""}<div class="changes-panel">${homeChanges()}</div></div>
+    <section class="section phone-only more-places"><div class="section-head"><h2>More places</h2></div>
+      <nav class="places" aria-label="More places">${MORE.map(([href, label, icon]) => `<a class="place" href="${href}">${g(icon)}<span>${label}</span></a>`).join("")}</nav></section>`;
+}
+
 // The header: the photo (art/), the wordmark and the status line (on a phone the sticky top bar carries them), and
 // his main app on milky glass over the photo.
 function homeHero(main) {
@@ -349,18 +395,21 @@ function mainCard(app) {
       <div class="state">${statusEl(app, true)}${opened ? `<span class="opened">opened ${esc(ago(opened.at))}</span>` : ""}</div></div>
     ${startButton(app, false) || openLink(app, "btn primary", `Open${g("arrow-right")}`)}</div>`;
 }
-function pinsSection(pins) {
-  const tiles = pins.map((a) => S.editPins
-    ? `<div class="tile" data-act="unpin" data-id="${esc(a.id)}" role="button" tabindex="0">${appIcon(a)}<span class="name">${esc(a.name)}</span><span class="st down"><i></i>Remove</span></div>`
-    : tile(a)).join("");
-  const add = S.editPins ? `<div class="tile" data-act="add-pin" role="button" tabindex="0"><span class="aicon" style="--c:var(--raised);color:var(--ink-2)">${g("plus")}</span><span class="name">Add</span></div>` : "";
+function pinTools() {
   const edit = BACKUP ? greyBtn("pins", "Edit", "btn sm") : `<button type="button" class="btn sm" data-act="edit-pins" aria-pressed="${S.editPins}">${S.editPins ? "Done" : "Edit"}</button>`;
   const menu = BACKUP ? "" : `<div class="menu-wrap"><button type="button" class="icon-btn round" data-act="pins-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More for pinned apps">${g("more")}</button>
     <div class="menu" role="menu" aria-label="Pinned apps" hidden>
       <button type="button" role="menuitem" data-act="add-pin">${g("plus")}Add an app</button>
       <button type="button" role="menuitem" data-act="main-pick">${g("star")}Choose my main app</button>
       <a role="menuitem" href="#/apps">${g("apps")}All apps</a></div></div>`;
-  return section("Pinned apps", "", `<div class="tiles" data-grid="pins">${tiles || `<p class="sub">Nothing pinned. Open an app's details and tap Pin.</p>`}${add}</div>`, edit + menu);
+  return edit + menu;
+}
+function pinsSection(pins) {
+  const tiles = pins.map((a) => S.editPins
+    ? `<div class="tile" data-act="unpin" data-id="${esc(a.id)}" role="button" tabindex="0">${appIcon(a)}<span class="name">${esc(a.name)}</span><span class="st down"><i></i>Remove</span></div>`
+    : tile(a)).join("");
+  const add = S.editPins ? `<div class="tile" data-act="add-pin" role="button" tabindex="0"><span class="aicon" style="--c:var(--raised);color:var(--ink-2)">${g("plus")}</span><span class="name">Add</span></div>` : "";
+  return section("Pinned apps", "", `<div class="tiles" data-grid="pins">${tiles || `<p class="sub">Nothing pinned. Open an app's details and tap Pin.</p>`}${add}</div>`, pinTools());
 }
 function mainPickPanel() {
   const pins = S.pins.map((id) => S.byId[id]).filter(Boolean);
@@ -951,14 +1000,16 @@ function searchView() {
   S.results = items;
   if (S.sel >= items.length) S.sel = Math.max(0, items.length - 1);
   if (!items.length) return `<div class="section"><div class="note">${g("search")}<div>Nothing matches “${esc(S.q)}”.</div></div></div>`;
-  const rows = items.map((it, i) => {
-    const sel = i === S.sel ? " selected" : "";
+  return `<div class="section"><div class="section-head"><h2>Results</h2><span class="meta">${items.length} · Enter opens the highlighted one</span></div><div class="rows">${resultRows(items)}</div></div>`;
+}
+function resultRows(items, from = 0) {
+  return items.map((it, at) => {
+    const i = at + from, sel = i === S.sel ? " selected" : "";
     if (it.kind === "app") return appRow(it.app).replace('class="row"', `class="row${sel}" data-index="${i}"`);
     if (it.kind === "part") return `<div class="row${sel}" data-index="${i}" data-act="pln-part" data-plan="${esc(it.plan)}" data-id="${esc(it.part.id)}" role="button" tabindex="0"><span class="ficon">${plans.si(it.part.status)}</span><div class="main"><div class="name" dir="auto">${esc(it.part.title)}</div><div class="sub" dir="auto">${esc(plans.statusWord(it.part.status))} · ${esc(it.layer)} · ${esc(it.planTitle)}</div></div>${g("map")}</div>`;
     if (it.kind === "pc") return `<div class="row${sel}" data-index="${i}" data-act="pc-open" data-id="${esc(it.item.id)}" role="button" tabindex="0">${letterIcon(it.item.name, "sm")}<div class="main"><div class="name">${esc(it.item.name)}</div><div class="sub">On your PC · ${esc(it.item.where)}</div></div>${g("monitor")}</div>`;
     return repoRow(it.repo).replace('class="row"', `class="row${sel}" data-index="${i}"`);
   }).join("");
-  return `<div class="section"><div class="section-head"><h2>Results</h2><span class="meta">${items.length} · Enter opens the highlighted one</span></div><div class="rows">${rows}</div></div>`;
 }
 function openResult(i, detail = false) {
   const it = (S.results || [])[i];
@@ -975,6 +1026,7 @@ function openApp(app) {
   if (pcOnly(app)) { toast(source.REASON.open); return; }
   if (openMode(app) === "inside") { openInside(app); return; }
   window.open(app.url, "_blank", "noopener");
+  if (larderOn()) larder?.leave(app.id);
   recordRecent(app.id);
 }
 function recordRecent(id) {
@@ -1127,11 +1179,12 @@ function renderShell() {
   $("#rail-summary").innerHTML = summary;
   const title = S.route === "home" ? "MK Launcher" : TITLES[S.route];
   const name = BACKUP ? "MK Launcher Backup" : "MK Launcher";
-  $("#title").textContent = S.q ? "Search" : title;
-  $("#title").classList.toggle("wordmark", !S.q && S.route === "home");
+  $("#title").textContent = S.q && !larderOn() ? "Search" : title;
+  $("#title").classList.toggle("wordmark", (!S.q || larderOn()) && S.route === "home");
   document.documentElement.classList.toggle("route-home", !S.q && S.route === "home"); // the top bar floats over the photo
   document.title = S.route === "home" ? name : `${title} · ${name}`;
   $$("[data-route]").forEach((a) => a.setAttribute("aria-current", a.dataset.route === S.route && !S.q ? "page" : "false"));
+  document.documentElement.classList.toggle("larder-on", larderOn());
   const showDock = ["home", "apps"].includes(S.route) || S.q;
   $(".dock-search").style.display = showDock ? "" : "none";
 }
@@ -1147,7 +1200,8 @@ function render() {
   if (S.q || S.route !== "plans") plans.unmount();
   if (S.q || S.route !== "waiting") waiting.unmount();
   C.hideTip(); // the charts it pointed at are about to be replaced
-  view.innerHTML = S.q ? searchView() : head + views[S.route]();
+  if (!larderOn()) larder?.unmount();
+  view.innerHTML = S.q && !larderOn() ? searchView() : head + views[S.route]();
   runAfter();
   ink.after(S.q ? "search" : S.route); // the Ink look: the liquid's cost, the creature's place, the words it keeps clear
 }
@@ -1205,7 +1259,7 @@ function schedulePoll(ms) {
       if (before !== after) {
         renderShell();
         // Reels and Settings show no app status: never redraw them under his thumb
-        if (!S.q && !["reels", "settings", "cinema", "plans", "waiting"].includes(S.route)) { S.after = []; $("#view").innerHTML = views[S.route](); runAfter(); ink.after(S.route); }
+        if (!S.q && !["reels", "settings", "cinema", "plans", "waiting"].includes(S.route)) { S.after = []; if (larderOn()) paintLarder(); else { $("#view").innerHTML = views[S.route](); runAfter(); } ink.after(S.route); }
         if (S.panelApp) refreshPanelStatus();
       }
     }
@@ -1250,6 +1304,7 @@ function bind() {
       const app = S.byId[openLink.dataset.open];
       const plain = e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
       if (app && plain && openMode(app) === "inside") { e.preventDefault(); openInside(app); return; }
+      if (larderOn()) larder?.leave(openLink.dataset.open);
       recordRecent(openLink.dataset.open);
       return;
     }
@@ -1280,7 +1335,8 @@ function bind() {
     if (S.q && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
       S.sel = Math.max(0, Math.min((S.results?.length || 1) - 1, S.sel + (e.key === "ArrowDown" ? 1 : -1)));
-      $("#view").innerHTML = searchView();
+      if (larderOn()) { const it = S.results?.[S.sel]; larder?.mark(it?.kind === "app" ? it.app.id : null); $$("[data-index]").forEach((el) => el.classList.toggle("selected", Number(el.dataset.index) === S.sel)); }
+      else $("#view").innerHTML = searchView();
       $(`[data-index="${S.sel}"]`)?.scrollIntoView({ block: "nearest" });
       return;
     }
@@ -1330,7 +1386,8 @@ function bind() {
   window.addEventListener("hashchange", route);
   window.addEventListener("scroll", () => $(".topbar").classList.toggle("scrolled", window.scrollY > 4), { passive: true });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible") { visitOut(visits, S.visit, Date.now()); return; }
+    S.visit = visitIn(visits, Date.now());
     if (BACKUP) { refreshBackup(); return; }
     loadStatus().then(() => { renderShell(); });
     if (S.route === "home") { plans.load(); loadChanges(); } // ticks made on his other device, apps that went down meanwhile
@@ -1353,6 +1410,7 @@ function setQuery(v) {
   $$(".search input").forEach((i) => { if (i.value !== v) i.value = v; });
   renderShell();
   if (!S.pc && v) loadPc();
+  if (larderOn()) { paintLarder(); return; }
   $("#view").innerHTML = v ? searchView() : views[S.route]();
   runAfter();
 }

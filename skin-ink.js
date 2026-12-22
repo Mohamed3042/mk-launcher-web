@@ -207,7 +207,7 @@ export function setSkin(next, storage = globalThis.localStorage) {
   if (next === "ink") h.setAttribute("data-vk", ""); else h.removeAttribute("data-vk");
   for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
     if (!m.dataset.classic) m.dataset.classic = m.content;
-    m.content = next === "ink" ? "#000000" : m.dataset.classic;
+    m.content = next === "classic" ? m.dataset.classic : "#000000";
   }
   if (next !== "ink") {
     clearTimeout(timer); timer = 0;

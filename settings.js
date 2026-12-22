@@ -5,8 +5,14 @@
 // (MK News opened from his invite link, d.guest) gets Sharing, Reels on their own device and About: nothing of his.
 import { devicePrefs } from "./reels-prefs.js";
 import * as source from "./source.js";
+import { NAMES } from "./skin-rules.js";
 import { OWNER, TOKENS_PAGE, keyName } from "./news/invite.js";
 
+const LOOKS = {
+  classic: `${NAMES.classic}: the launcher's glass look.`,
+  ink: `${NAMES.ink}: black liquid behind the launcher.`,
+  tar: `${NAMES.tar}: every app hangs in a web of black tar.`,
+};
 const BACKUP_WORDS = {
   pushed: "Pushed", current: "Up to date", working: "Pushing…", waiting: "First push soon", error: "Couldn't push",
   refused: "Refused by the leak check", published: "Published", off: "Off",
@@ -114,10 +120,10 @@ export function createSettings(d, reels) {
     const themeSeg = [["auto", "Auto", "sun-moon"], ["dark", "Dark", "moon"], ["light", "Light", "sun"]]
       .map(([v, l, i]) => `<button type="button" data-act="set-theme" data-v="${v}" aria-pressed="${t === v}">${g(i)}${l}</button>`).join("");
     const k = look ? look() : "classic"; // MK News shares this file and has no look switch
-    const lookSeg = [["ink", "Ink", "droplet"], ["classic", "Classic", "layers"]]
+    const lookSeg = [["classic", NAMES.classic, "layers"], ["ink", NAMES.ink, "droplet"], ["tar", NAMES.tar, "web"]]
       .map(([v, l, i]) => `<button type="button" data-act="set-look" data-v="${v}" aria-pressed="${k === v}">${g(i)}${l}</button>`).join("");
     const appearance = `<section class="section"><div class="section-head"><h2>Appearance</h2></div><div class="set-card">
-        ${row("Look", k === "ink" ? "Ink: black liquid, the family look. Classic is the launcher's glass look." : "Classic: the launcher's glass look. Ink is the black liquid.", `<div class="seg" role="group" aria-label="Look">${lookSeg}</div>`, "device", " wrap")}
+        ${row("Look", LOOKS[k] || "", `<div class="seg" role="group" aria-label="Look">${lookSeg}</div>`, "device", " wrap")}
         ${k === "classic" ? row("Theme", "Auto follows your device.", `<div class="seg" role="group" aria-label="Theme">${themeSeg}</div>`, "device", " wrap") : ""}</div></section>`;
     const h = S.health;
     const up = h?.update || {};

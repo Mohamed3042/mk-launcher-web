@@ -1,8 +1,10 @@
-// The launcher's look: "ink" (black liquid, the default since 1.14.0) or "classic" (Liquid Glass, unchanged).
+// The launcher's look: "tar" (the larder, the default since 1.16.0), "ink" (black liquid) or "classic" (Liquid Glass);
+// the last two are unchanged. The third look's name is written here once: the public copy gives it a neutral one.
 // Pure rules only, so Node can test them: which look, how much the liquid may cost on each screen, where the
 // creature sits. skin-ink.js does the DOM work.
 
-export const SKINS = ["ink", "classic"];
+export const SKINS = ["tar", "ink", "classic"];
+export const NAMES = { tar: "Tar", ink: "Ink", classic: "Classic" };
 export const KEY = "mkl.skin";
 export const DEFAULT = "ink";
 
@@ -13,7 +15,7 @@ export function readSkin(storage) {
   } catch { return DEFAULT; }
 }
 export function writeSkin(storage, v) {
-  if (!SKINS.includes(v)) throw new TypeError("skin must be ink or classic");
+  if (!SKINS.includes(v)) throw new TypeError("skin must be tar, ink or classic");
   try { storage?.setItem(KEY, JSON.stringify(v)); } catch { /* private mode: the look still changes for this visit */ }
   return v;
 }
