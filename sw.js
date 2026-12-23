@@ -1,9 +1,9 @@
-const SHELL = "mkl-shell-v21";
+const SHELL = "mkl-shell-v24";
 const SHOTS = "mkl-shots-v1";
 const OURS = ["mkl-shell-", "mkl-shots-"];
 const FILES = [
   "./", "./index.html", "./app.css", "./app.js", "./charts.js", "./glyphs.js", "./manifest.webmanifest",
-  "./reels.js", "./reels.css", "./reels-prefs.js", "./cinema.js", "./cinema.css", "./cinema-rules.js", "./plans.js", "./plans.css", "./plans-rules.js", "./waiting.js", "./waiting.css", "./waiting-rules.js", "./waiting-ink.js", "./waiting-marks.js", "./connect.js", "./home-rules.js", "./changes-rules.js","./settings.js", "./source.js", "./backup-rules.js", "./host.js", "./host-rules.js",
+  "./reels.js", "./reels.css", "./reels-prefs.js", "./cinema.js", "./cinema.css", "./cinema-rules.js", "./scenes.css", "./scenes-rules.js", "./scene-pc.js", "./scene-github.js", "./scene-changes.js", "./scene-cinema.js", "./scene-settings.js", "./sheets.css", "./sheets-rules.js", "./sheet-app.js", "./sheet-compare.js", "./sheet-repo.js", "./plans.js", "./plans.css", "./plans-rules.js", "./waiting.js", "./waiting.css", "./waiting-rules.js", "./waiting-ink.js", "./waiting-marks.js", "./connect.js", "./home-rules.js", "./changes-rules.js","./settings.js", "./source.js", "./backup-rules.js", "./host.js", "./host-rules.js",
   "./skin-boot.js", "./skin-rules.js", "./skin-ink.js", "./skin-ink.css",
   "./skin-tar.css", "./larder.js", "./larder-rules.js", "./larder-sim.js", "./larder-corner.js", "./tar-draw.js",
   "./ink-kit/tokens.css", "./ink-kit/components.css", "./ink-kit/ink-liquid.js", "./ink-kit/dip.css", "./ink-kit/dip.js",

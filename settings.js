@@ -6,7 +6,9 @@
 import { devicePrefs } from "./reels-prefs.js";
 import * as source from "./source.js";
 import { NAMES } from "./skin-rules.js";
-import { OWNER, TOKENS_PAGE, keyName } from "./news/invite.js";
+import { createSettingsScene } from "./scene-settings.js";
+import { nextVoice } from "./sheets-rules.js";
+import { OWNER, REPO_OWNER, TOKENS_PAGE, keyName } from "./news/invite.js";
 
 const LOOKS = {
   classic: `${NAMES.classic}: the launcher's glass look.`,
@@ -29,6 +31,9 @@ export function createSettings(d, reels) {
   const device = devicePrefs(globalThis.localStorage);
   const S = { reels: null, health: null, voices: [], busy: false, insideApps: [], saved: null, clips: null, invites: null };
   const insideOn = () => { const v = inside?.get(); return typeof v === "boolean" ? v : !!inside?.phone(); };
+  const box = createSettingsScene({ esc, g, ago });
+  const scene = () => !inNews && !!d.scene?.(); // the box of models: the launcher's own Settings, in every look but the third
+  let drawn = "", next = null;
   const guestNow = () => (inNews && d.guest ? d.guest() : null);
   const pcOnly = () => source.BACKUP && !guestNow(); // a guest's Reels choices are their own, on their device
 
@@ -95,6 +100,13 @@ export function createSettings(d, reels) {
     const dev = device.get();
     const gu = guestNow();
     if (gu) return guestHtml(gu, s, dev);
+    if (scene()) {
+      const kept = !S.reels && !reels.data && !source.BACKUP ? d.localGet("settings", null) : null; // what this device saw last
+      const from = S.reels || reels.data || kept?.reels;
+      return box.render({ s: s || kept?.reels?.settings || null, topics: from?.topics || [], total: from?.items?.length ?? from?.total ?? 0, seen: from?.seen?.length ?? 0, dev, voices: S.voices, canSpeak: !!globalThis.speechSynthesis,
+        look: look(), theme: theme(), hasInside: !!inside && !source.BACKUP, inside: insideOn(), health: S.health || kept?.health || null, clips: S.clips || from?.clips || null,
+        backup: source.BACKUP, snapAt: S.snapAt, liveOrigin: S.liveOrigin, selfRepo: S.selfRepo || d.selfRepo?.() || "", owner: REPO_OWNER });
+    }
     const topics = S.reels?.topics || reels.data?.topics || [];
     const off = new Set(s?.topics_off || []);
     let reelsCard;
@@ -205,11 +217,32 @@ export function createSettings(d, reels) {
 
   function paint() {
     if (!$(".settings")) return;
+    if (scene()) return paintBox();
     const y = window.scrollY;
     $("#view").innerHTML = d.frame ? d.frame(render()) : `<h1 class="page-title">Settings</h1>` + render();
     window.scrollTo(0, y);
     bindVoice();
   }
+  /** only what is different is drawn again: the other models keep working, the keyboard and what he is typing stay */
+  function paintBox() {
+    const html = render(), root = $(".box-room");
+    if (html === drawn && root) return;
+    drawn = html;
+    const t = document.createElement("template"); t.innerHTML = html;
+    const fresh = t.content.firstElementChild, a = document.activeElement, was = root?.contains(a) ? [a.dataset.act, a.dataset.v, a.id] : null;
+    if (!root) { $("#view").innerHTML = `<h1 class="page-title">Settings</h1>` + html; bindVoice(); return; }
+    const patch = (o, n) => {
+      if (o.isEqualNode(n)) return;
+      const deep = o.children.length === n.children.length && o.tagName === n.tagName && o.matches(".box-room, .box, .mdl-grid, .mdl-rooms, .mdl-topics");
+      if (!deep) { if (o.querySelector?.("#chan-new")?.value) { drawn = ""; return; } o.replaceWith(n.cloneNode(true)); return; }
+      if (!o.matches(".box-room")) o.className = n.className;
+      [...o.children].forEach((c, i) => patch(c, n.children[i]));
+    };
+    patch(root, fresh);
+    bindVoice();
+    if (was && !$(".box-room").contains(document.activeElement)) (was[2] ? $(`#${was[2]}`) : $(`.box-room [data-act="${was[0]}"]${was[1] ? `[data-v="${CSS.escape(was[1])}"]` : ""}`))?.focus({ preventScroll: true });
+  }
+  function keep() { if (scene() && !source.BACKUP && S.reels) d.localSet("settings", { reels: { settings: S.reels.settings, topics: S.reels.topics, total: S.reels.items?.length ?? S.reels.total, seen: S.reels.seen, clips: S.clips }, health: S.health }); }
   function bindVoice() {
     $('[data-form="chan-add"]')?.addEventListener("submit", (e) => { e.preventDefault(); act("set-chan-add"); }); // Enter adds it
     $("#set-voice")?.addEventListener("change", (e) => {
@@ -236,6 +269,14 @@ export function createSettings(d, reels) {
     loadVoices();
     const gu = guestNow(), his = inNews && !gu;
     const none = Promise.resolve(null);
+    if (scene()) { // each answer is drawn when it comes: a slow one holds up no other
+      S.snapAt = source.BACKUP ? source.snapshotAt() : 0;
+      const got = (path, fn) => api(path).then((v) => { fn(v); keep(); if ($(".box-room")) paint(); }).catch(() => {});
+      got("/api/reels", (v) => { if (S.busy) v = { ...v, settings: S.reels.settings }; S.reels = v; reels.data = v; S.clips = v.clips || null; });
+      got("/api/health", (v) => { S.health = v; });
+      if (source.BACKUP) got("/api/apps", (v) => { S.liveOrigin = v.public_origin || ""; });
+      return;
+    }
     const [r, h, a, sv, iv] = await Promise.allSettled([api("/api/reels"), gu ? none : api("/api/health"), inNews ? none : api("/api/apps"),
       his ? api("/api/news/saved") : none, his && !source.BACKUP ? api("/api/news/invites") : none]);
     if (r.status === "fulfilled") { S.reels = r.value; reels.data = r.value; S.clips = r.value.clips || null; }
@@ -250,32 +291,47 @@ export function createSettings(d, reels) {
   }
 
   async function saveShared(changes, done) {
-    const before = shared();
-    if (!before || S.busy) return;
+    const before = shared() || (scene() ? d.localGet("settings", null)?.reels?.settings : null);
+    if (!before) return false;
+    if (S.busy) { // a slow PC is still saving the last press: show this one and send it next
+      if (!scene()) return false;
+      S.reels = { ...S.reels, settings: { ...S.reels.settings, ...changes } };
+      next = { changes: { ...next?.changes, ...changes }, done: done || next?.done, tell: next?.tell || [] };
+      paint();
+      return new Promise((ok) => next.tell.push(ok));
+    }
+    let saved = false;
     S.busy = true;
     S.reels = { ...(S.reels || reels.data), settings: { ...before, ...changes } }; // show it at once
     paint();
     try {
       const res = await post("/api/settings", { reels: changes });
-      S.reels.settings = res.reels;
+      S.reels.settings = { ...res.reels, ...next?.changes };
       if (res.clips) S.clips = res.clips;
       reels.invalidate();
       if (changes.topics_off || changes.channels || "clips" in changes) {
         const fresh = await api("/api/reels");
+        if (next) fresh.settings = { ...fresh.settings, ...next.changes };
         S.reels = fresh; reels.data = fresh;
         if (fresh.clips) S.clips = fresh.clips;
       } else if (reels.data) reels.data = { ...reels.data, settings: res.reels };
+      saved = true;
       if (done) toast(done);
     } catch (e) {
       S.reels = { ...S.reels, settings: before };
-      toast(`Couldn't save: ${e.message}`);
+      toast(scene() ? "Couldn't save that. Is your PC on?" : `Couldn't save: ${e.message}`);
+      next?.tell.forEach((ok) => ok(false));
+      next = null;
     }
     S.busy = false;
+    keep();
     paint();
+    if (next) { const n = next; next = null; const ok = await saveShared(n.changes, n.done); n.tell.forEach((f) => f(ok)); }
+    return saved;
   }
 
   async function act(name, el) {
-    const s = shared();
+    const s = shared() || (scene() ? d.localGet("settings", null)?.reels?.settings : null);
     switch (name) {
       case "set-topic": {
         const off = new Set(s.topics_off);
@@ -292,6 +348,12 @@ export function createSettings(d, reels) {
         if (!device.set({ readAloud: on })) toast("This browser won't save settings (private mode?)");
         paint();
         $('[data-act="set-read"]')?.focus();
+        break;
+      }
+      case "set-voice-step": {
+        if (!device.set({ voice: nextVoice(S.voices, device.get().voice, Number(el.dataset.v)) })) toast("This browser won't save settings (private mode?)");
+        paint();
+        await act("set-sample", el); // a voice is chosen by ear
         break;
       }
       case "set-sample": {
@@ -329,7 +391,9 @@ export function createSettings(d, reels) {
         const handle = raw ? (raw.match(/@[A-Za-z0-9._-]+/)?.[0] || `@${raw.replace(/^.*\/(?=[^/]+\/?$)/, "").replace(/\/$/, "")}`) : "";
         if (!handle || handle === "@") { input?.focus(); break; }
         if ((s.channels || []).some((h) => h.toLowerCase() === handle.toLowerCase())) { toast(`${handle} is already on the list`); break; }
-        await saveShared({ channels: [...(s.channels || []), handle] }, `Added ${handle}. Looking for its clips now.`);
+        input.value = ""; // the list is drawn again only when nothing is being typed
+        const kept = await saveShared({ channels: [...(s.channels || []), handle] }, `Added ${handle}. Looking for its clips now.`);
+        if (!kept && scene() && $("#chan-new") && !$("#chan-new").value) $("#chan-new").value = raw;
         $("#chan-new")?.focus();
         break;
       }
@@ -354,5 +418,5 @@ export function createSettings(d, reels) {
     }
   }
 
-  return { render, mount, act, paint };
+  return { render: () => (drawn = render()), mount, act, paint, unmount() { box.leave(); } };
 }

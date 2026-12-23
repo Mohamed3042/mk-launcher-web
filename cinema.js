@@ -6,9 +6,10 @@
 // choosing the featured film goes through GitHub instead: the button opens a new file on the portfolio's own public
 // repository (its gh-pages branch) with the pick typed in, he taps Commit changes, and a workflow there updates the site.
 import * as R from "./cinema-rules.js";
+import { createCinemaScene } from "./scene-cinema.js";
 
 export function createCinema(d) {
-  const { $, $$, esc, g, api, post, toast, ago, openPanel, greyBtn, offlineBar, redraw, localGet, localSet, backup, owner } = d;
+  const { $, $$, esc, g, api, post, toast, ago, openPanel, greyBtn, offlineBar, redraw, localGet, localSet, backup, owner, scene } = d; // scene(): the room with the screen (every look but the third)
   const C = {
     data: null, choices: [], at: 0, sig: "", loading: false, error: "", job: null, timer: null, seen: 0, dismissed: 0, finished: 0,
     sort: localGet("cinemaSort", "best"), product: localGet("cinemaProduct", "all"), sheet: null,
@@ -28,9 +29,13 @@ export function createCinema(d) {
 
   // ---------- the page ----------
   function render() {
+    if (!C.data) remembered();
     let body;
-    if (!C.data) body = C.error ? note("alert", esc(C.error)) : `<div class="skeleton" style="height:180px"></div><div class="skeleton" style="height:360px;margin-top:18px"></div>`;
+    if (scene() && !C.data) body = room.dark(C.error ? (backup ? C.error : "Can't see your films") : "", C.error ? "offline" : "film");
+    else if (scene() && !C.data.available) body = room.dark(C.data.reason || "The film library isn't on this PC.");
+    else if (!C.data) body = C.error ? note("alert", esc(C.error)) : `<div class="skeleton" style="height:180px"></div><div class="skeleton" style="height:360px;margin-top:18px"></div>`;
     else if (!C.data.available) body = note("film", esc(C.data.reason || "The film library isn't on this PC."));
+    else if (scene()) body = room.render(jobBar());
     else body = `<div class="cin-jobslot" aria-live="polite">${jobBar()}</div>
       <div class="cin-cols"><div class="cin-main">${filmsSection()}</div><div class="cin-side">${liveSection()}${worldsSection()}</div></div>`;
     return `${offlineBar()}<div class="cin" data-cin-root>${body}</div>`;
@@ -45,6 +50,7 @@ export function createCinema(d) {
     return `<div class="cin-job ${ok ? "ok" : "bad"}"><span class="st ${ok ? "up" : "down"}"><i></i></span><div class="cin-job-text"><b dir="auto">${ok ? (j.kind === "rank" ? "Cuts ranked" : "Live on your portfolio") : "That didn't work"}</b>
       <span>${esc(ok ? (j.kind === "rank" ? "The best cuts are saved to your library." : `${R.publicName(j.title || "")} is on the home page.`) : j.error || "It stopped. Try again.")}</span></div><button class="icon-btn" data-act="cin-dismiss" aria-label="Dismiss">${g("x")}</button></div>`;
   }
+  const room = createCinemaScene({ $, $$, esc, g, greyBtn, backup, C, localSet, redraw, note, filmName, ghNote });
   const paintJob = () => { const slot = $(".cin-jobslot"); if (slot) slot.innerHTML = jobBar(); };
 
   // On the portfolio now: the live site first, else what he picked.
@@ -448,14 +454,24 @@ export function createCinema(d) {
     toast(j.ok ? (j.kind === "rank" ? "Cuts ranked" : "Live on your portfolio") : (j.error || "That didn't work"));
   }
 
+  // What this device saw last stands on the screen at once; the PC's answer takes its place without a jump.
+  function remembered() {
+    const data = !backup && scene() ? localGet("cinema", null) : null;
+    if (!data?.available || !Array.isArray(data.films)) return;
+    C.data = data; C.choices = R.pairFilms(data.films);
+  }
   async function load(quiet) {
     if (C.loading) return;
     C.loading = true;
     try {
       const data = await api("/api/cinema");
+      if (data.refreshing && !backup && C.on) { clearTimeout(C.again); C.again = setTimeout(() => load(true), data.first ? 2500 : 5000); } // a newer answer is on its way
+      if (data.first) return; // the PC has not looked at the library yet
+      delete data.refreshing;
       const sig = JSON.stringify(data);
       const changed = sig !== C.sig;
       C.sig = sig; C.data = data; C.choices = R.pairFilms(data.films || []); C.at = Date.now(); C.error = "";
+      if (!backup && data.available && changed) localSet("cinema", { ...data, job: null });
       applyPublic();
       if (data.job) { C.job = data.job; if (data.job.running) C.seen = data.job.started; }
       if (changed || !quiet) redraw();
@@ -470,6 +486,7 @@ export function createCinema(d) {
     switch (name) {
       case "cin-sort": C.sort = el.dataset.v; localSet("cinemaSort", C.sort); redraw(); break;
       case "cin-product": C.product = el.dataset.v; localSet("cinemaProduct", C.product); redraw(); break;
+      case "cin-pick": room.pick(el.dataset.key); break;
       case "cin-open": openSheet(el.dataset.key); break;
       case "cin-lang": C.sheet.which = el.dataset.v; paintSheet(); break;
       case "cin-play": preview(el.dataset.cut); break;
@@ -501,16 +518,18 @@ export function createCinema(d) {
   }
 
   function mount() {
+    C.on = true;
     const root = $("[data-cin-root]");
     if (root) root.addEventListener("error", (e) => e.target.classList?.add("broken"), true); // a picture that can't load just hides
     if (!C.data || Date.now() - C.at > 30000) load(!!C.data);
     if (C.job?.running) watch();
-    if (C.data?.available) {
+    if (C.data?.available && scene()) { room.mount(); room.light(); }
+    else if (C.data?.available) {
       const first = R.leadInfo("en", C.data) || R.leadInfo("ar", C.data);
       document.documentElement.style.setProperty("--glow", C.data.program?.copy?.[first?.id]?.accent || "#ffb340"); // the featured film lights the room
     }
   }
-  function unmount() { stop(); }
+  function unmount() { C.on = false; clearTimeout(C.again); stop(); room.leave(); }
 
   return { render, mount, unmount, act, load };
 }

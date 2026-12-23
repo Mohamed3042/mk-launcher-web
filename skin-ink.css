@@ -92,6 +92,31 @@
   --pln-area-1: #f2f1ec; --pln-area-2: #b3b3ad; --pln-area-3: #d8d8d2; --pln-area-4: #a7a7a2;
   --pln-area-5: #cbcbc5; --pln-area-6: #9b9b96; --pln-area-7: #e5e4de; --pln-area-8: #bfbfb9;
   --pln-map-room: var(--vk-ink); --pln-map-glow: var(--vk-ink); --pln-area-num-ink-base: #000; --pln-area-num-ink: #000;
+  /* PC: a black house with white windows. GitHub: grey ground going black. Cinema: a black room */
+  --pcb-sky-1: transparent; --pcb-sky-2: transparent; --pcb-wall: #101010; --pcb-edge: var(--vk-line-2); --pcb-lit-1: #f2f1ec; --pcb-lit-2: #cfcec8; --pcb-lit-mix: 0%; --pcb-lit-ink: #000; --pcb-lit-glow: rgb(255 255 255 / 0.16);
+  --pcb-dark: #030303; --pcb-dark-ink: var(--vk-text); --pcb-blind: #6f6f6a; --pcb-door: var(--vk-plate-3); --pcb-street: #060606;
+  --gh-1: #1b1b1b; --gh-2: #121212; --gh-3: #0b0b0b; --gh-4: #030303; --gh-bar: rgb(255 255 255 / 0.14);
+  --cins-line: var(--vk-line-2);
+  /* ink-pair: --pcb-lit-ink on --pcb-lit-1 */
+  /* ink-pair: --pcb-lit-ink on --pcb-lit-2 */
+  /* ink-pair: --pcb-dark-ink on --pcb-dark */
+  /* ink-pair: --ink-2 on --gh-1 */
+  /* ink-pair: --ink on --gh-1 */
+  /* ink-pair: --ink-2 on --gh-4 */
+  /* The app is a black device, the calendar black paper, the two moments grey and white, the models small white machines */
+  --shd-case: #0a0a0a; --shd-rim: #55554f; --shd-key: #1b1b1b; --shd-key-ink: var(--vk-text); --shd-lit: #f2f1ec; --shd-on: #f2f1ec; --shd-warn: #ffffff;
+  --cal-paper: #0d0d0d; --cal-ink: #f2f1ec; --cal-soft: #b9b9b4; --cal-red: #f2f1ec; --cal-under: #2a2a2a; --cal-bind: #3a3a38;
+  --blk-a: #a9a9a4; --blk-b: #ffffff; --blk-ink: #000000; --blk-tick: rgb(255 255 255 / 0.3);
+  --mdl-tray: #101010; --mdl-case: #000000; --mdl-rim: #77776f; --mdl-c1: #e6e5df; --mdl-c2: #a9a8a2; --mdl-c3: #cfcec8; --mdl-live: #f2f1ec; --mdl-low: #a9a8a2;
+  /* ink-pair: --shd-key-ink on --shd-key */
+  /* ink-pair: --cal-ink on --cal-paper */
+  /* ink-pair: --cal-soft on --cal-paper */
+  /* ink-pair: --cal-ink on --cal-under */
+  /* ink-pair: --cal-paper on --cal-red */
+  /* ink-pair: --blk-ink on --blk-a */
+  /* ink-pair: --blk-ink on --blk-b */
+  /* ink-pair: --ink on --mdl-tray */
+  /* ink-pair: --ink-2 on --mdl-tray */
   /* Reels: a full-screen picture; the warm amber becomes white and grey */
   --rl-media-bg: #000; --rl-media-warm-1: #262626; --rl-media-warm-2: #111; --rl-media-warm-3: #060606;
   --rl-tint-glow: rgb(255 255 255 / 0.08); --rl-tint-1: #1b1b1b; --rl-tint-2: #0b0b0b; --rl-tint-3: #050505;
@@ -156,6 +181,8 @@
 :root[data-skin="ink"]:not([data-ink-mode="full"]) .vk-film { animation-play-state: paused; }
 :root[data-skin="ink"][data-ink-mode="off"] .vk-film { display: none; }
 :root[data-skin="ink"] .vk-layer { transition: opacity var(--vk-t-slow) var(--vk-heavy); }
+
+:root[data-skin="ink"] .shd-art { background: linear-gradient(160deg, #3a3a38, #0b0b0b); }
 
 /* ---------- shared pieces ---------- */
 :root[data-skin="ink"] :is(.topbar, .tabbar, .search, .panel, .tooltip, .changes-panel, .main-app, .menu, .icon-btn.round, .toast) {

@@ -15,6 +15,13 @@ import * as HR from "./host-rules.js";
 import * as HM from "./home-rules.js";
 import * as CR from "./changes-rules.js";
 import * as ink from "./skin-ink.js";
+import * as SR from "./scenes-rules.js";
+import { createPcScene } from "./scene-pc.js";
+import { createGithubScene } from "./scene-github.js";
+import { createChangesScene } from "./scene-changes.js";
+import { createAppSheet } from "./sheet-app.js";
+import { createCompareSheet } from "./sheet-compare.js";
+import { createRepoSheet } from "./sheet-repo.js";
 
 const BACKUP = source.BACKUP; // the GitHub Pages copy: reads the PC's last snapshot, greys out what needs the PC
 
@@ -194,18 +201,30 @@ function section(title, meta, body, extra = "") {
 
 // ---------- views ----------
 const reels = createReels({ $, $$, esc, g, api, post, toast, copy, openPanel, closePanel });
-const settings = createSettings({ $, esc, g, api, post, toast, ago, theme: () => localGet("theme", "auto"),
+const settings = createSettings({ $, esc, g, api, post, toast, ago, scene: () => scenes(), localGet, localSet, selfRepo: () => S.selfRepo, theme: () => localGet("theme", "auto"),
   setTheme: (v) => { localSet("theme", v); applyTheme(); },
   look: ink.skin, setLook: (v) => { ink.setSkin(v); if (v !== "tar") larder?.free(); keepLook(); },
   inside: { phone: isPhone, get: () => HR.readPref(globalThis.localStorage), set: (on) => HR.writePref(globalThis.localStorage, on) } }, reels);
 const host = createHost({ esc, g, toast, onBack: () => { if (larderOn()) larder?.comeBack(); } });
-const cinema = createCinema({ $, $$, esc, g, api, post, toast, ago, openPanel, greyBtn, offlineBar, localGet, localSet, backup: BACKUP, owner: source.OWNER,
+const cinema = createCinema({ scene: () => scenes(), $, $$, esc, g, api, post, toast, ago, openPanel, greyBtn, offlineBar, localGet, localSet, backup: BACKUP, owner: source.OWNER,
   redraw: () => { if (S.route === "cinema" && !S.q) render(); } });
 const asOf = (lang) => (BACKUP ? source.asOf(S.snapAt, Date.now(), lang) : ""); // the backup pages' one quiet line
 const plans = createPlans({ $, $$, esc, g, api, post, toast, openPanel, closePanel, offlineBar, localGet, localSet, backup: BACKUP, asOf,
   liveOrigin: () => S.liveOrigin, redraw: () => { if (["plans", "home"].includes(S.route) && !S.q) render(); } });
 const waiting = createWaiting({ $, esc, api, post, localGet, localSet, backup: BACKUP, asOf, liveOrigin: () => source.liveOrigin(),
   redraw: () => { if (["waiting", "home"].includes(S.route) && !S.q) render(); } });
+// PC, GitHub, Changes and Cinema each have a scene of their own. The third look keeps the pages it was drawn for.
+const scenes = () => ink.skin() !== "tar";
+const sceneKit = { $, $$, esc, g, ago, greyBtn, offlineBar, appIcon, repoIcon, stateOf, statusWord, pcOnly, onPc, dayLabel, lineText, cropFor, rings, visualReason, backup: BACKUP, S,
+  repoName: (name) => repoApp(name)?.name || humanRepo(name), stats: () => changesStats(), opened: () => localGet("pcOpened", []),
+  when: (t) => { const at = new Date(t * 1000), day = dayLabel(dayKey(at)); return `${day === "Today" ? "" : `${day === "Yesterday" ? "yesterday" : day} `}${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; } };
+// The app, compare and repo sheets, each an idea of its own
+const sheetKit = { ...sceneKit, api, post, openPanel, closeBtn, openLink, openMode, repoFor, repoApp };
+const appSheet = createAppSheet(sheetKit), compareSheet = createCompareSheet(sheetKit), repoSheet = createRepoSheet(sheetKit);
+addEventListener("resize", () => { if ($("#panel .blk")) compareSheet.resize(); });
+const pcScene = createPcScene(sceneKit), githubScene = createGithubScene(sceneKit), changesScene = createChangesScene(sceneKit);
+/** true once per visit: a scene makes its entrance when he comes in, never when its numbers move */
+function entering(ready) { const on = ready && S.entered !== S.route; if (on) S.entered = S.route; return on; }
 const HOME_LIGHT = "#c98a3c"; // the header photo's golden hour
 const MORE = [["#/plans", "Plans", "map"], ["#/waiting", "Waiting", "tack"], ["#/github", "GitHub", "github"], ["#/pc", "PC", "pc"], ["#/cinema", "Cinema", "film"], ["news/", "MK News", "news"]];
 const views = {
@@ -248,6 +267,7 @@ const views = {
   },
 
   changes() {
+    if (scenes()) { S.after.push(() => changesScene.mount()); return changesScene.render(entering(!!S.shots.changes.length)); }
     const seg = `<div class="seg" role="group" aria-label="Changes view">
       <button data-act="changes-view" data-v="timeline" aria-pressed="${S.changesView === "timeline"}">${g("history")}Timeline</button>
       <button data-act="changes-view" data-v="stats" aria-pressed="${S.changesView === "stats"}">${g("chart")}Stats</button></div>`;
@@ -257,6 +277,7 @@ const views = {
   },
 
   github() {
+    if (scenes()) return githubScene.render(entering(!!S.github));
     const gh = S.github;
     if (!gh) return `<div class="section"><div class="skeleton" style="height:240px"></div></div>`;
     const repos = gh.repos || [];
@@ -304,6 +325,7 @@ const views = {
 
   pc() {
     if (S.files) return filesView();
+    if (scenes()) return pcScene.render(entering(S.loaded));
     const p = S.pc;
     const appsOnPc = S.apps.filter((a) => a.type === "app" && onPc(a));
     const c = counts();
@@ -423,7 +445,7 @@ function checkCounts() {
   return { ...c, total: c.up + c.down + c.starting };
 }
 function activityRows(max) {
-  return HM.activity({ byId: S.byId, checked: BACKUP ? S.snapAt : S.checkedAt, counts: checkCounts(), changes: S.changes,
+  return HM.activity({ byId: S.byId, checked: BACKUP ? S.snapAt : S.checkedAt, counts: checkCounts(), changes: scenes() ? S.changes.filter((c) => c.by !== "you") : S.changes,
     recents: S.recents, plans: plans.activityPlans(), backup: BACKUP }, Date.now(), max);
 }
 function activityRow(r) {
@@ -481,8 +503,9 @@ function offlineBar() {
       ${S.liveOrigin ? `<a class="link-btn" href="${esc(S.liveOrigin)}/">Try the live launcher</a>` : ""}</div>`;
   }
   if (S.online) return "";
-  const backup = S.backupUrl || source.BACKUP_URL;
-  return `<div class="offline-bar">${g("offline")}<span>Can't reach your PC. Showing what was true ${esc(ago(localGet("savedAt", 0)))}.</span>
+  const backup = S.backupUrl || source.BACKUP_URL, at = localGet("savedAt", 0);
+  const words = scenes() ? (at ? `Can't reach your PC. This is from ${ago(at)}.` : "Can't reach your PC. Nothing is saved on this device yet.") : `Can't reach your PC. Showing what was true ${ago(at)}.`;
+  return `<div class="offline-bar">${g("offline")}<span>${esc(words)}</span>
     <a class="link-btn" href="${esc(backup)}" target="_blank" rel="noopener">Open the backup</a></div>`;
 }
 
@@ -665,12 +688,12 @@ function changesStats() {
   </div>`;
 }
 
-async function loadLines(repo) {
+async function loadLines(repo, again = true) {
   const el = $("#ch-lines");
   if (!el) return;
   try {
     const data = await api(`/api/github/stats?repo=${encodeURIComponent(repo)}`);
-    if (data.pending) { el.innerHTML = `<p class="sub">GitHub is counting this project's lines. Check back in a minute.</p>`; return; }
+    if (data.pending) { el.innerHTML = `<p class="sub">GitHub is counting this project's lines. Check back in a minute.</p>`; if (again) setTimeout(() => { if (el.isConnected && $("#ch-lines") === el) loadLines(repo, false); }, 5000); return; }
     if (!data.weeks?.length) { el.innerHTML = `<p class="sub">${esc(data.error || "No line data for this project.")}</p>`; return; }
     C.diverging(el, { weeks: data.weeks });
   } catch (e) { el.innerHTML = e.code === "needs-pc" ? `<p class="sub needs-pc-line">${g("monitor")}${esc(e.message)}</p>` : `<p class="sub">Couldn't load: ${esc(e.message)}</p>`; }
@@ -710,7 +733,7 @@ function filesView() {
       <span class="ficon">${g(icon)}</span><div class="main"><div class="name" dir="auto">${esc(e.name)}</div>
       <div class="sub">${e.dir ? "Folder" : bytes(e.size)} · ${esc(ago(e.mtime))}</div></div>${e.dir ? g("chevron-right") : ""}</div>`;
   }).join("");
-  return head + `<div class="rows">${rows || `<div class="row"><div class="main sub">Empty folder.</div></div>`}</div>${f.listing.truncated ? `<p class="sub">Showing the newest ${f.listing.entries.length} items.</p>` : ""}`;
+  return head + `<div class="rows${scenes() ? " files" : ""}">${rows || `<div class="row"><div class="main sub">Empty folder.</div></div>`}</div>${f.listing.truncated ? `<p class="sub">Showing the newest ${f.listing.entries.length} items.</p>` : ""}`;
 }
 function fileGlyph(name) {
   const ext = name.split(".").pop().toLowerCase();
@@ -748,7 +771,7 @@ function previewFile(rel) {
 // ---------- detail panels ----------
 function closeBtn() { return `<button class="icon-btn" data-act="close" aria-label="Close">${g("x")}</button>`; }
 
-function openPanel(html) {
+function openPanel(html, kind = "") {
   let scrim = $(".scrim");
   if (!scrim) {
     scrim = document.createElement("div");
@@ -757,11 +780,16 @@ function openPanel(html) {
     document.body.appendChild(scrim);
   }
   const panel = $("#panel");
+  if (!panel.contains(document.activeElement) && document.activeElement !== document.body) S.lastFocus = document.activeElement; // from sheet to sheet, the way back stays
+  for (const [k, sheet] of [["app", appSheet], ["compare", compareSheet], ["repo", repoSheet]]) if (k !== kind) sheet.close(); // one sheet may open another
+  if (kind !== "app") S.panelApp = null;
+  if (kind) panel.dataset.sheet = kind; else delete panel.dataset.sheet;
+  panel.onclick = panel.onchange = null;
+  clearTimeout(S.panelGone);
   panel.innerHTML = `<div class="grab" aria-hidden="true"></div>${html}`;
   panel.hidden = false;
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
-  S.lastFocus = document.activeElement;
   requestAnimationFrame(() => { scrim.classList.add("on"); panel.classList.add("on"); });
   setTimeout(() => panel.querySelector("h2")?.setAttribute("tabindex", "-1"), 0);
   setTimeout(() => panel.querySelector("h2")?.focus({ preventScroll: true }), 60);
@@ -772,7 +800,7 @@ function closePanel() {
   panel.classList.remove("on");
   scrim?.classList.remove("on");
   C.hideTip();
-  setTimeout(() => { panel.hidden = true; panel.innerHTML = ""; scrim?.remove(); }, 230);
+  S.panelGone = setTimeout(() => { panel.hidden = true; panel.innerHTML = ""; delete panel.dataset.sheet; scrim?.remove(); }, 230);
   S.panelApp = null;
   S.lastFocus?.focus?.({ preventScroll: true });
 }
@@ -780,6 +808,12 @@ function closePanel() {
 function appPanel(id) {
   const app = S.byId[id];
   if (!app) return;
+  if (scenes()) {
+    if (S.panelApp === id && $("#panel .shd") && $("#panel").classList.contains("on")) { appSheet.paint(); return; }
+    appSheet.open(id);
+    S.panelApp = id;
+    return;
+  }
   S.panelApp = id;
   const st = S.status[id];
   const pinned = S.pins.includes(id);
@@ -832,6 +866,7 @@ function appPanel(id) {
     ${app.name_ar ? `<div class="about" dir="rtl" lang="ar">${esc(app.name_ar)}</div>` : ""}<div class="about">${esc(app.about || "")}</div>
     <div class="about" style="margin-top:4px">${app.type !== "page" ? statusEl(app, true) : ""} <span style="color:var(--ink-3)">${esc(statusLine.replace(statusWord(app), "").replace(/^ · /, ""))}</span></div></div>${closeBtn()}</div>
     <div class="panel-body">${body}</div>`);
+  S.panelApp = id; // openPanel forgets it for every other sheet
 }
 
 async function loadHealth(id, range) {
@@ -871,6 +906,7 @@ function dur(s) { return s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : s
 function repoPanel(name) {
   const r = (S.github?.repos || []).find((x) => x.name === name);
   if (!r) return;
+  if (scenes()) { repoSheet.open(name); return; }
   const apps = S.apps.filter((a) => a.repo && a.repo.replace(/\/$/, "").toLowerCase() === r.url.toLowerCase());
   const body = `<div class="btns"><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener">${g("github")}Open repo</a>
     ${r.pages ? `<a class="btn" href="${esc(r.pages)}" target="_blank" rel="noopener">${g("globe")}Live site</a>` : ""}
@@ -885,6 +921,7 @@ function repoPanel(name) {
 }
 
 async function comparePanel(appId, beforeId, afterId) {
+  if (scenes()) { compareSheet.open(appId, beforeId, afterId); return; }
   S.panelApp = null; // the compare view is not an app panel: status refreshes must not redraw over it
   const app = S.byId[appId];
   let shots;
@@ -1050,6 +1087,11 @@ async function act(name, el) {
       } catch (e) { toast(e.message); el.classList.remove("loading"); }
       break;
     }
+    case "pcb-doors": pcScene.toggleDoors(); redrawAt(name); break;
+    case "gh-open": githubScene.toggle(el.dataset.repo); redrawAt(name, "repo", el.dataset.repo); break;
+    case "gh-layer": githubScene.filter(el.dataset.v); redrawAt(name, "v", el.dataset.v); break;
+    case "chg-pick": changesScene.pick(id); redrawAt(name, "id", id); break;
+    case "chg-mark": changesScene.mark(id); redrawAt(name, "id", id); break;
     case "pin": case "unpin": {
       const pins = name === "pin" ? [...S.pins.filter((p) => p !== id), id] : S.pins.filter((p) => p !== id);
       try { S.pins = (await post("/api/pins", { pins })).pins; } catch (e) { toast(e.message); }
@@ -1080,6 +1122,9 @@ async function act(name, el) {
       break;
     }
     case "app-detail": appPanel(id); break;
+    case "shd-turn": appSheet.turn(); break;
+    case "shd-mine": appSheet.mine(id); break;
+    case "shd-look": el.classList.add("loading"); await loadStatus(true); setTimeout(async () => { await loadStatus(); renderShell(); appSheet.paint(); el.classList.remove("loading"); }, 1500); break;
     case "activity-all": activityPanel(); break;
     case "copy": copy(el.dataset.text, "Link copied"); break;
     case "close": closePanel(); break;
@@ -1143,13 +1188,21 @@ async function act(name, el) {
     }
     default:
       if (name.startsWith("reel-")) reels.act(name, el);
+      else if (name.startsWith("blk-")) compareSheet.act(name, el);
+      else if (name.startsWith("cal-")) repoSheet.act(name, el);
       else if (name.startsWith("set-")) settings.act(name, el);
       else if (name.startsWith("cin-")) cinema.act(name, el);
       else if (name.startsWith("pln-")) plans.act(name, el);
       break;
   }
 }
+/** draw the page again and give the keyboard back to the control that was pressed */
+function redrawAt(name, key, value) {
+  render();
+  $(`[data-act="${name}"]${key ? `[data-${key}="${CSS.escape(value)}"]` : ""}`)?.focus({ preventScroll: true });
+}
 async function pcOpen(id) {
+  if (!BACKUP) localSet("pcOpened", [id, ...localGet("pcOpened", []).filter((x) => x !== id)].slice(0, 24)); // the doors on the PC screen
   try { await post("/api/pc/open", { id }); toast(S.client.pc ? "Opening…" : "Opening on your PC"); }
   catch (e) { toast(e.message); }
 }
@@ -1173,7 +1226,15 @@ function summaryHtml() {
   return BACKUP ? `<span class="st backup-st"><i></i>Backup${S.snapAt ? ` · ${esc(source.clock(S.snapAt * 1000))}` : ""}</span>`
     : S.loaded ? (S.online ? `<span class="st up"><i></i><b>${c.up}</b>&nbsp;running</span>${c.down ? `<span class="st down"><i></i><b>${c.down}</b>&nbsp;stopped</span>` : ""}${c.starting ? `<span class="st starting"><i></i>${c.starting} starting</span>` : ""}` : `<span class="st down"><i></i>PC offline</span>`) : `<span class="st"><i></i>Checking…</span>`;
 }
+/** a file on the PC could not be written yet (a full disk): one small line, gone when it is */
+function paintUnsaved() {
+  const el = $("#unsaved"), on = S.unsaved && S.online && scenes();
+  if (on === !!el) return;
+  if (el) { el.remove(); return; }
+  document.body.insertAdjacentHTML("beforeend", `<p id="unsaved" role="status">Not saved yet</p>`);
+}
 function renderShell() {
+  paintUnsaved();
   const summary = summaryHtml();
   $("#summary").innerHTML = summary;
   $("#rail-summary").innerHTML = summary;
@@ -1185,7 +1246,7 @@ function renderShell() {
   document.title = S.route === "home" ? name : `${title} · ${name}`;
   $$("[data-route]").forEach((a) => a.setAttribute("aria-current", a.dataset.route === S.route && !S.q ? "page" : "false"));
   document.documentElement.classList.toggle("larder-on", larderOn());
-  const showDock = ["home", "apps"].includes(S.route) || S.q;
+  const showDock = ["home", "apps"].includes(S.route) || S.q || (scenes() && ["github", "pc"].includes(S.route) && !S.files);
   $(".dock-search").style.display = showDock ? "" : "none";
 }
 
@@ -1194,9 +1255,10 @@ function render() {
   const view = $("#view");
   S.after = [];
   document.documentElement.classList.toggle("route-connect", S.route === "connect");
-  const head = S.q || ["home", "reels", "connect", "plans", "waiting"].includes(S.route) ? "" : `<h1 class="page-title">${esc(TITLES[S.route])}</h1>`;
+  const head = !S.q && (scenes() && !S.files && ["pc", "github", "changes", "cinema"].includes(S.route)) ? `<h1 class="page-title scene-title">${esc(TITLES[S.route])}</h1>` : S.q || ["home", "reels", "connect", "plans", "waiting"].includes(S.route) ? "" : `<h1 class="page-title">${esc(TITLES[S.route])}</h1>`;
   if (S.q || S.route !== "reels") reels.unmount();
   if (S.q || S.route !== "cinema") cinema.unmount();
+  if (S.q || S.route !== "settings") settings.unmount();
   if (S.q || S.route !== "plans") plans.unmount();
   if (S.q || S.route !== "waiting") waiting.unmount();
   C.hideTip(); // the charts it pointed at are about to be replaced
@@ -1218,32 +1280,35 @@ async function loadApps() {
   S.publicOrigin = d.public_origin; S.backupUrl = d.backup_url; S.selfRepo = d.self_repo || "";
   S.byId = Object.fromEntries(S.apps.map((a) => [a.id, a]));
   if (!BACKUP) localSet("apps", d);
+  if (d.scanning && !BACKUP) setTimeout(() => loadApps().then(() => { if (scenes() && !S.q && !S.files && ["pc", "apps"].includes(S.route) && !$("#panel").classList.contains("on")) render(); }).catch(() => {}), 9000); // the PC is still looking at its programs
 }
 async function loadStatus(fresh = false) {
   try {
     const d = await api(`/api/status${fresh ? "?fresh=1" : ""}`);
-    S.status = d.apps; S.online = !BACKUP; S.loaded = true; S.checkedAt = d.checked || 0;
+    S.status = d.apps; S.online = !BACKUP; S.loaded = true; S.checkedAt = d.checked || 0; S.unsaved = !!d.unsaved; paintUnsaved();
     if (!BACKUP) { localSet("status", d.apps); localSet("savedAt", Date.now()); }
   } catch {
     S.online = false; S.loaded = true;
   }
 }
 async function loadGithub() {
-  try { S.github = await api("/api/github"); if (!BACKUP) localSet("github", S.github); if (["github", "changes", "home"].includes(S.route) && !$("#panel").classList.contains("on")) render(); }
+  try { S.github = scenes() ? SR.betterList(S.github, await api("/api/github")) : await api("/api/github"); if (!BACKUP) localSet("github", S.github); if (["github", "changes", "home"].includes(S.route) && !$("#panel").classList.contains("on")) render(); }
   catch { /* keep cached */ }
 }
 async function loadShots() {
   try {
     const [latest, changes] = await Promise.all([api("/api/shots/latest"), api("/api/shots/changes")]);
     S.shots = { latest: latest.latest, changes: changes.changes, state: changes.state };
+    S.shotsReady = true;
+    if (!BACKUP) localSet("shots", S.shots);
     if (["changes", "home"].includes(S.route) && !$("#panel").classList.contains("on")) render();
-  } catch { /* optional */ }
+  } catch { if (!S.shotsReady) { S.shotsReady = true; if (S.route === "changes" && scenes() && !S.q) render(); } }
 }
-async function loadPc() { if (BACKUP) return; try { S.pc = await api("/api/pc"); if (S.route === "pc" && !S.files) render(); } catch { /* optional */ } }
-async function loadOverview() { try { S.overview = await api("/api/history/overview"); if (S.route === "pc") render(); } catch { /* optional */ } }
+async function loadPc() { if (BACKUP) return; try { S.pc = await api("/api/pc"); localSet("pc", S.pc); if (S.route === "pc" && !S.files) render(); } catch { /* optional */ } }
+async function loadOverview() { try { S.overview = await api("/api/history/overview"); if (!BACKUP) localSet("overview", S.overview); if (S.route === "pc" && !S.files && !S.q) render(); } catch { /* optional */ } }
 async function loadChanges() { // apps that went down or came back (the PC's history; the backup has none)
   if (BACKUP) return;
-  try { S.changes = (await api("/api/history/changes")).changes || []; paintActivity(); } catch { /* optional */ }
+  try { S.changes = (await api("/api/history/changes")).changes || []; paintActivity(); if (S.route === "pc" && scenes() && !S.files && !S.q) render(); } catch { /* optional */ }
 }
 
 let pollTimer;
@@ -1259,7 +1324,7 @@ function schedulePoll(ms) {
       if (before !== after) {
         renderShell();
         // Reels and Settings show no app status: never redraw them under his thumb
-        if (!S.q && !["reels", "settings", "cinema", "plans", "waiting"].includes(S.route)) { S.after = []; if (larderOn()) paintLarder(); else { $("#view").innerHTML = views[S.route](); runAfter(); } ink.after(S.route); }
+        if (!S.q && !["reels", "settings", "cinema", "plans", "waiting"].includes(S.route) && !$(".chg-stage.was")) { S.after = []; if (larderOn()) paintLarder(); else { $("#view").innerHTML = views[S.route](); runAfter(); } ink.after(S.route); }
         if (S.panelApp) refreshPanelStatus();
       }
     }
@@ -1269,6 +1334,7 @@ function schedulePoll(ms) {
 }
 function fastPoll() { schedulePoll(1500); }
 function refreshPanelStatus() {
+  if (scenes()) { appSheet.paint(); return; }
   const app = S.byId[S.panelApp];
   const btnZone = $("#panel .btns");
   if (app && btnZone && stateOf(app) !== "starting") appPanel(S.panelApp);
@@ -1283,6 +1349,7 @@ function route() {
   if (S.route === "connect" && !BACKUP) S.route = "home";
   if (BACKUP && S.route !== "connect" && !source.token()) S.route = "connect";
   if (S.route !== "pc") S.files = null;
+  S.entered = "";
   S.q = "";
   $$(".search input").forEach((i) => { i.value = ""; });
   window.scrollTo(0, 0);
@@ -1309,6 +1376,7 @@ function bind() {
       return;
     }
     const a = e.target.closest("[data-act]");
+    if (a && a.dataset.detail && S.longPressed) { e.preventDefault(); S.longPressed = false; return; } // a held window showed its details: it must not start too
     if (a) { e.preventDefault(); act(a.dataset.act, a); return; }
     const d = e.target.closest("[data-detail]");
     if (d && !e.target.closest("a, button")) appPanel(d.dataset.detail);
@@ -1325,6 +1393,7 @@ function bind() {
       items[e.key === "ArrowDown" ? (at + 1) % items.length : at <= 0 ? items.length - 1 : at - 1]?.focus();
       return;
     }
+    if ($("#panel .cal") && repoSheet.key(e)) { e.preventDefault(); return; }
     if (e.key === "Escape") {
       if ($("#panel").classList.contains("on")) { closePanel(); return; }
       if (S.q) { setQuery(""); e.target.blur?.(); return; }
@@ -1347,6 +1416,7 @@ function bind() {
       if (app) { openApp(app); if (!pcOnly(app)) toast(`Opening ${app.name}`); }
       return;
     }
+    if (e.key === " " && e.target.closest("button, a, summary, [role=button]")) return; // Space presses the control it is on
     if (e.key.length === 1 && !["reels", "settings"].includes(S.route) && window.matchMedia("(min-width: 760px)").matches) {
       e.preventDefault();
       focusSearch(e.key);
@@ -1383,6 +1453,7 @@ function bind() {
     const wrap = e.target.closest?.(".menu-wrap");
     if (wrap && e.relatedTarget && !wrap.contains(e.relatedTarget)) closeMenus();
   });
+  $("#panel").addEventListener("error", (e) => { if (e.target.tagName === "IMG" && scenes()) e.target.classList.add("gone"); }, true); // a picture that cannot come shows the app's sign under it
   window.addEventListener("hashchange", route);
   window.addEventListener("scroll", () => $(".topbar").classList.toggle("scrolled", window.scrollY > 4), { passive: true });
   document.addEventListener("visibilitychange", () => {
@@ -1445,6 +1516,7 @@ async function boot() {
     S.byId = Object.fromEntries(S.apps.map((a) => [a.id, a]));
     S.status = localGet("status", {});
     S.github = localGet("github", null);
+    if (scenes()) { S.shots = localGet("shots", null) || S.shots; S.shotsReady = S.shots.changes.length > 0; S.pc = localGet("pc", null); S.overview = localGet("overview", {}); }
   }
   route();
   if (S.route !== "plans") plans.load(); // for search and Home, before the slow first check of every app; the Plans page loads its own
