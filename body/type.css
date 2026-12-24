@@ -1,0 +1,65 @@
+/* Letters, sizes, colours by what they mean. One face: Anybody, a letter that can be stretched like the skin. */
+/* Arabic letters come from their own file under the same name: nothing else has to know. It is only fetched when Arabic stands on the page */
+@font-face { font-family: Anybody; src: url(../fonts/kufi-arabic.woff2) format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+:root {
+  --bone: #ece4d6; --cold: #b3aca0; --dim: #948d82; --black: #050607; --need: #ff5a4a; --hair: rgb(236 228 214 / .13);
+  --s: 14px; --m: 17px; --l: 23px; --xl: clamp(30px, 3vw, 46px); --xxl: clamp(46px, 6.4vw, 118px);
+  --edge: max(20px, env(safe-area-inset-left)); --foot: calc(90px + env(safe-area-inset-bottom)); --parts: 0px; --top: calc(18px + var(--parts) + env(safe-area-inset-top));
+  --out: cubic-bezier(.16, 1, .3, 1); accent-color: var(--bone); caret-color: var(--bone); scrollbar-color: #4a463f transparent;
+}
+body { font-size: var(--m); font-weight: 500; line-height: 1.4; }
+/* From the iPhone's home screen iOS gives a page the whole screen only when it is a little taller than its window. Everything here is fixed, so this 1 px moves nothing. */
+html.ios-app, html.ios-app body { height: auto; overflow: visible; overscroll-behavior: none; } html.ios-app body { min-height: calc(100lvh + 1px); }
+h1, h2, h3, p { margin: 0; } h1, h2, h3 { text-wrap: balance; } button, input { font: inherit; color: inherit; } a { color: inherit; } small { font-size: var(--s); color: var(--cold); font-weight: 500; }
+button { appearance: none; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: start; }
+h1 { font-size: var(--xxl); font-weight: 300; line-height: .95; letter-spacing: -.02em; font-stretch: 130%; } h1:focus, h2:focus, [tabindex="-1"]:focus { outline: 0; text-decoration: none !important; } /* it is only where a screen reader begins */
+h2 { font-size: var(--l); font-weight: 400; font-stretch: 120%; line-height: 1.15; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 0; text-decoration: underline 2px; text-underline-offset: .32em; } :is(input[type=range], canvas, summary):focus-visible { outline: 1px solid var(--bone); outline-offset: 4px; } /* for the keyboard only */
+.num { font-variant-numeric: tabular-nums; }
+
+/* the matter: one canvas for each place, the last picture under it */
+#world { position: fixed; inset: 0; background: var(--black); overflow: hidden; }
+#world img, #world .matter { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#world img { object-fit: cover; } #world img[src=""], #world img:not([src]) { display: none; }
+#world .matter { opacity: 0; transition: opacity .32s linear; } #world.folding :is(.matter, img) { transition: none !important; } #world .matter.here { opacity: var(--dim, 1); } #world img { transition: opacity .3s .3s; } #world:has(.matter.here) img { opacity: 0; } html[data-place=connect] #world img { opacity: .5; } html[data-place=connect] #foot { display: none; } /* nothing to find before the key is there */
+.dense #world > * { opacity: 0 !important; }
+.cold #world img { filter: saturate(.25) brightness(.7); } /* matter dims its own lamp */
+
+.room { position: fixed; inset: 0; } .room > .scroll { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; padding: calc(var(--top) + 34px) var(--edge) calc(var(--foot) + 48px); scroll-padding-block: calc(var(--top) + 14px) calc(var(--foot) + 36px); /* what the Tab key reaches stands above the places, not behind them */ } .dense .room > .scroll, .room > .plain, .room[data-place=pc] > .scroll { border-top: var(--push, 0px) solid transparent; }
+.room:not([data-place=home]) { animation: come .38s var(--out); } @keyframes come { from { opacity: .0; transform: scale(1.012); } }
+
+/* the lower edge: Find and the places */
+#foot { position: fixed; z-index: 5; inset: auto 0 0; height: calc(var(--foot) + 26px); box-sizing: border-box; padding-top: 26px; padding-bottom: env(safe-area-inset-bottom); display: flex; align-items: center; justify-content: center; gap: 34px; background: linear-gradient(transparent, var(--black) 24px); pointer-events: none; } /* what scrolls is gone before the first letter down here */
+html:not(.dense, .finding) #foot { background: linear-gradient(transparent, rgb(3 3 3 / .55) 18px, rgb(3 3 3 / .92) 40px, rgb(3 3 3) 64px); @media (width >= 700px) { background: linear-gradient(transparent, rgb(3 3 3 / .16) 14px, rgb(3 3 3 / .50) 34px, rgb(3 3 3 / .84) 56px, rgb(3 3 3) 96px); } } /* over a picture: the black of the picture, and it runs out softly */
+[data-place=home]:not(.dense) #foot { background: linear-gradient(transparent, rgb(5 6 7 / .72) 60%); }
+#foot > * { pointer-events: auto; } #line { display: flex; gap: 6px; position: relative; } #line[hidden] { display: none; }
+/* what is behind "More" stands right above it; the row stays as it is */
+#line .rest { position: absolute; inset: auto 0 100%; display: flex; justify-content: end; gap: 6px; } #line .rest[hidden] { display: none; } #foot:has(.rest:not([hidden]))::before { content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: calc(var(--foot) + 92px); background: linear-gradient(transparent, rgb(5 6 7 / .97) 44px); }
+#seek input { appearance: none; background: none; border: 0; outline: 0; width: 96px; height: 56px; padding: 0; font: 600 var(--m)/56px Anybody, system-ui, sans-serif; font-stretch: 112%; text-align: end; }
+#seek input::placeholder { color: var(--cold); opacity: 1; } #seek input::-webkit-search-cancel-button { display: none; } #seek input:focus-visible { text-decoration: underline 2px; text-underline-offset: 8px; }
+#also { position: fixed; left: 0; right: 0; bottom: calc(var(--foot) + 60px); display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: 4px 18px; } #also:empty { display: none; } #also .word > span, #also small { justify-self: start; margin: 0; } [data-place=home] #also .word { align-content: start; } /* a name and what it is begin at one edge, all names on one line */ #also p { font-size: var(--l); padding-inline: var(--edge); text-align: center; text-wrap: balance; } @media (height < 520px) { #also { flex-wrap: nowrap; white-space: nowrap; justify-content: safe center; overflow: hidden; } }
+/* over a list the words of elsewhere stand in one row that slides, on black: never words on words */
+.finding:not([data-place=home]) { & #also { flex-wrap: nowrap; white-space: nowrap; justify-content: safe center; overflow: auto hidden; scrollbar-width: none; padding-inline: var(--edge); } & #also .word { grid-auto-flow: column; align-items: baseline; flex: none; } & #also small { grid-area: 1 / 2; margin: 0 0 0 7px; } & #foot:not(:has(#also:empty))::before { content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: calc(var(--foot) + 142px); background: linear-gradient(transparent, rgb(5 6 7 / .97) 44px); } & .room > .scroll { padding-bottom: calc(var(--foot) + 150px); } }
+.pushed .room > .scroll > :is(.top, .way), .pushed .all > header { display: none; }
+.finding #line, html:not(.finding) #shut { display: none; } .finding #seek { width: 100%; } .finding #shut { position: absolute; inset-inline-end: var(--edge); bottom: calc(env(safe-area-inset-bottom) + 34px); } .finding #seek input { width: 100%; height: 118px; font-size: clamp(44px, 5vw, 92px); font-weight: 300; font-stretch: 140%; line-height: 1; text-align: center; text-decoration: none !important; }
+.finding #foot { height: calc(var(--foot) + 50px); background: linear-gradient(transparent, rgb(5 6 7 / .92) 40%); }
+.finding #seek input.long { font-size: clamp(30px, 3.6vw, 66px); }
+@supports (field-sizing: content) { /* "Close" stands right beside what he types */ .finding #foot { flex-direction: row; justify-content: center; align-items: center; gap: 18px; } .finding #seek { width: auto; flex: none; } .finding #seek input { field-sizing: content; width: auto; min-width: 1em; max-width: calc(100vw - 2 * var(--edge) - 92px); } .finding #shut { position: static; translate: 0 .55em; } }
+
+#last, #form { position: absolute; left: calc(var(--edge) - 9px); max-width: calc(50vw - 420px); } #form { left: auto; right: calc(var(--edge) - 9px); } #last .word, #form .word { max-width: 100%; font-size: var(--s); } #last .word > span { justify-self: start; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } :is(#last, #form):empty, .finding :is(#last, #form), #foot:has(.rest:not([hidden])) :is(#last, #form) { display: none; } @media (700px <= width < 1160px) { #last, #form { display: none; } }
+
+/* one sentence at the upper edge, one over the lower one */
+#state { position: fixed; z-index: 4; inset: 0 0 auto; padding: calc(12px + env(safe-area-inset-top)) var(--edge) 26px; text-align: center; text-wrap: balance; font-size: var(--s); color: var(--bone); background: linear-gradient(rgb(5 6 7 / .9) 40%, transparent); pointer-events: none; } #state:empty { display: none; } html:has(#state:not(:empty)) { --top: calc(50px + var(--parts) + env(safe-area-inset-top)); } @media (width < 700px) { html:has(#state:not(:empty)) { --top: calc(68px + var(--parts) + env(safe-area-inset-top)); } } /* every room begins below the sentence, not under it */ #state a { pointer-events: auto; }
+#lost { position: fixed; z-index: 30; inset: auto 0 calc(var(--foot) + 24px); margin: auto; width: max-content; max-width: 92vw; min-height: 48px; border: 0; background: none; color: var(--bone); font: inherit; cursor: pointer; }
+#told { position: fixed; z-index: 6; left: 50%; bottom: calc(var(--foot) + 6px); translate: -50% 0; width: max-content; max-width: min(92vw, 60ch); text-align: center; padding: 10px 20px; opacity: 0; transition: opacity .25s; background: radial-gradient(closest-side, rgb(5 6 7 / .94) 60%, transparent); pointer-events: none; } #told.on { opacity: 1; } @media (width < 700px) { html:is([data-place=changed], [data-place=pc], [data-place=repos]):not(.finding, .dense, :has(#state:not(:empty))) #told { top: calc(env(safe-area-inset-top) + 6px); bottom: auto; } } /* below stand their own words: there the line comes from the upper edge */
+
+@media (width < 700px) {
+  :root { --s: 13px; --m: 16px; --l: 20px; --xl: 30px; --xxl: clamp(40px, 13vw, 58px); --foot: calc(96px + env(safe-area-inset-bottom)); --edge: 18px; }
+  #foot { flex-direction: column; justify-content: end; gap: 0; } #seek input { width: 200px; height: 44px; line-height: 44px; text-align: center; }
+  #line { width: 100%; justify-content: space-between; padding: 0 9px; gap: 0; } #line .word { min-width: min(44px, 13.4vw); place-items: center; } /* a thumb hits the shortest word too */ @media (width < 360px) { #line { padding: 0 4px; } #line > .word { min-width: 36px; padding: 0 2px; font-size: 12.5px; } } /* the narrowest phone, or one with its display zoomed: seven words in one line, none on the next */ #line .rest { justify-content: end; gap: 14px; padding: 0 9px; } #foot:has(.rest:not([hidden])) #seek { visibility: hidden; } #last, #form { left: 9px; bottom: calc(47px + env(safe-area-inset-bottom)); max-width: calc(50vw - 40px); } #form { left: auto; right: 9px; } #foot:has(.rest:not([hidden]))::before { height: calc(var(--foot) + 26px); }
+  @media (width < 300px) { #line { box-sizing: border-box; justify-content: start; gap: 9px; overflow: auto hidden; scrollbar-width: none; } } /* a phone at 200 %: the row slides, no place is out of reach */
+  .finding:not([data-place=home]) #foot:not(:has(#also:empty))::before { height: calc(var(--foot) + 104px); } .finding #seek input { height: 88px; font-size: clamp(40px, 13vw, 60px); } .finding #foot { height: calc(var(--foot) + 6px); } #also { bottom: calc(var(--foot) + 8px); }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation-duration: .01ms !important; } /* a short transition would draw everything one picture long where it was before */ }
+.skin { font-size: 14px; font-weight: 600; line-height: 1.15; }

@@ -1,0 +1,40 @@
+@font-face { font-family: Anybody; src: url(../fonts/anybody-wdth.woff2) format("woff2"); font-weight: 100 900; font-stretch: 50% 150%; font-display: block; }
+:root { --bone: #ece4d6; --cold: #b3aca0; --black: #050607; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--black); color: var(--bone); font: 600 14px/1.15 Anybody, system-ui, sans-serif; overflow: clip; -webkit-text-size-adjust: 100%; }
+::selection { background: var(--bone); color: var(--black); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#matter { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: var(--black); }
+.skin { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; scrollbar-width: none; }
+.skin::-webkit-scrollbar { display: none; }
+/* the still lies over the canvas (an empty WebGL canvas is black) until the skin is there, and stays without WebGL */
+.skin:is(:not(.alive), .no-matter) { background: var(--black) url(../art/still-pc.webp) center / cover no-repeat; }
+.pane { position: sticky; top: 0; height: 100%; overflow: clip; }
+.things { position: absolute; left: 0; top: 0; will-change: transform; }
+.things a { position: absolute; left: 0; top: 0; display: block; color: var(--bone); text-decoration: none; -webkit-touch-callout: none; cursor: pointer; outline: 0; }
+/* the hit area is the thing itself, --r its half size; the name lies at its foot */
+.things a::before { content: ""; position: absolute; --h: max(var(--r), 22px); width: calc(var(--h) * 2); height: calc(var(--h) * 2.2); left: calc(var(--h) * -1); top: calc(var(--h) * -1); border-radius: 46%; }
+.things.measure .name { transition: none !important; }
+.name { position: absolute; top: calc(var(--r) * 1.05); left: 0; translate: -50% 0; width: max-content; max-width: calc(172px * var(--s, 1)); text-align: center; text-wrap: balance; font-size: calc(14px * var(--s, 1)); font-stretch: var(--w, 100%); font-weight: var(--b, 600); letter-spacing: .01em; transition: font-stretch .5s cubic-bezier(.2, .9, .2, 1), color .4s; }
+.things a:not(.first, .front, .best):is([data-state=sleep], [data-state=blank]) .name { color: var(--cold); }
+.when { position: absolute; top: calc(var(--r) * 1.05 + 20px); translate: -50% 0; width: max-content; max-width: 210px; text-align: center; font-weight: 500; font-stretch: 100%; color: var(--bone); }
+.when:empty { display: none; }
+.things a.says .name, .things a.says .when { opacity: 1 !important; } .things a.says .when { max-width: min(92vw, 340px); text-shadow: 0 0 3px #000, 0 0 8px #000, 0 0 16px #000; } .things a:not(.first, .front) .when { font-size: 13px; color: var(--cold); } .things a:is(.says, .best, [data-state=waking]) .when { color: var(--bone); }
+.things a.sunk { pointer-events: none; } /* what sank for the word he types is not under his finger either */
+.things a:focus-visible .name { text-decoration: underline; text-underline-offset: min(.3em, 7px); text-decoration-thickness: 2px; text-decoration-skip-ink: none; }
+.things a:focus-visible .name { opacity: 1 !important; } /* the thing under the keyboard comes up like under the hand, its name is underlined: no ring */
+@media (width >= 700px) { .no-matter .things a::before { pointer-events: none; } .no-matter .things .name::before { content: ""; position: absolute; inset: -6px; } } /* without WebGL every name is on show, close together, and nothing lies above them: a press on a name is for that name, not for the round area of its neighbour */
+.things a.first .name { max-width: none; white-space: nowrap; font-size: var(--fs, 84px); font-weight: 300; line-height: .95; letter-spacing: -.01em; transition: none; }
+.things a.front .name { max-width: none; white-space: nowrap; font-size: var(--fs, 27px); font-weight: 400; transition: none; }
+.things a.best .name { max-width: min(92vw, 560px); font-size: 30px; font-weight: 400; color: var(--bone); }
+.things a:is(.first, .front) .when { font-size: 17px; font-stretch: 112%; }
+#find { position: fixed; left: 50%; bottom: 36px; translate: -50% 0; }
+#find input { appearance: none; background: none; border: 0; outline: 0; color: var(--bone); caret-color: var(--bone); font: 600 16px/44px Anybody, system-ui, sans-serif; font-stretch: 112%; text-align: center; width: 160px; height: 56px; }
+#find input::placeholder { color: var(--cold); opacity: 1; }
+.finding #find input { width: min(92vw, 1000px); height: 128px; font-size: clamp(52px, 5vw, 92px); font-weight: 300; font-stretch: 140%; }
+#none { position: fixed; left: 50%; bottom: 128px; translate: -50% 0; margin: 0; font-size: 17px; }
+#find input::-webkit-search-cancel-button { display: none; }
+@media (width < 700px) { .skin:is(:not(.alive), .no-matter) { background-image: url(../art/still-phone.webp); } .skin { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; } .name { max-width: 118px; font-size: 13px; } .things a:is(.first, .front) .when { font-size: 15px; } #find { bottom: calc(env(safe-area-inset-bottom) + 40px); } }
+#tear { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+#under { position: fixed; inset: 0; z-index: 2; background: #14110e center top / cover no-repeat; }
+#under[hidden] { display: none; }

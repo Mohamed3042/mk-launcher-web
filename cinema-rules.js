@@ -223,7 +223,7 @@ export function requestStamp(now = Date.now()) {
 // the snapshot's rows; leave them out to check the shape only.
 export function githubBlock(lead, films, repo) {
   if (typeof repo !== "string" || !REPO_PATH.test(repo)) {
-    return "This copy can't tell which GitHub repository your portfolio lives in.";
+    return "This copy doesn't know your portfolio's GitHub repo.";
   }
   const langs = ["en", "ar"];
   for (const l of langs) {
@@ -237,8 +237,8 @@ export function githubBlock(lead, films, repo) {
     const f = films.find((x) => x.id === id);
     if (!f) return "That film is not in the library.";
     if (!f.cuts?.ranked) {
-      return lead.en !== lead.ar ? `Rank the ${l === "ar" ? "Arabic" : "English"} version on your PC first. Both languages need ranked cuts.`
-        : "Rank this film on your PC first. It needs ranked cuts before it can go on the portfolio.";
+      return lead.en !== lead.ar ? `Find the cuts of the ${l === "ar" ? "Arabic" : "English"} one on your PC first.`
+        : "Find its cuts on your PC first.";
     }
   }
   return "";

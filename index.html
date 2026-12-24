@@ -9,9 +9,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>MK Launcher Backup</title>
   <meta name="description" content="All of Mohamed's apps, sites, repos and PC in one place.">
-  <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f2f0ec" media="(prefers-color-scheme: light)">
-  <script src="skin-boot.js"></script>
+  <meta name="color-scheme" content="dark">
+  <meta name="mkl-version" content="4663dacd7d">
+  <meta name="theme-color" content="#050607">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,34 +19,28 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/backup.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/backup-apple-touch-icon.png">
-  <link rel="preload" href="fonts/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="app.css">
-  <link rel="stylesheet" href="reels.css">
-  <link rel="stylesheet" href="cinema.css">
-  <link rel="stylesheet" href="plans.css">
-  <link rel="stylesheet" href="waiting.css">
-  <link rel="stylesheet" href="scenes.css">
-  <link rel="stylesheet" href="sheets.css">
-  <link rel="stylesheet" href="ink-kit/tokens.css">
-  <link rel="stylesheet" href="ink-kit/components.css">
-  <link rel="stylesheet" href="ink-kit/dip.css">
-  <link rel="stylesheet" href="skin-ink.css">
-  <link rel="stylesheet" href="skin-tar.css">
-  <script type="module" src="app.js"></script>
+  <link rel="preload" href="fonts/anybody-wdth.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="matter/skin.css">
+  <link rel="stylesheet" href="body/type.css">
+  <link rel="stylesheet" href="body/parts.css">
+  <script type="module" src="main.js"></script>
 </head>
 <body>
-  <!--
-  THESIS: the lit control room of one person's work. The app he is in lights the room; everything else waits in quiet glass. Refuses the admin dashboard: navy panels, blue accents, developer changelogs.
-  OWN-WORLD: near-black warm ink; ambient light from the featured app's own colour; frosted glass with hairline edges; white pills for the one action; amber for links and focus; Cormorant Garamond wordmark, DM Sans UI; glossy squircle app icons.
-  STORY: he sees what runs, opens or starts it in one tap, and reads what changed as plain sentences with the changed screen area ringed.
-  FIRST VIEWPORT: serif wordmark and white-pill nav left; full-width glass search; "Home", the lit Start-here card with a white Open pill, big pinned icons, stopped apps with Start pills; the What-changed glass panel fills the right column.
-  FORM: Liquid Glass, owner-picked from three Codex concept boards on 2026-10-24 (sibling of MK Cinema); seed waived because the owner pinned the direction.
-  FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
-  -->
-  <div class="app" id="app"></div>
-  <div id="panel" class="panel" hidden></div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <noscript><p style="padding:24px">MK Launcher needs JavaScript.</p></noscript>
+  <!-- One wet black skin. His things press from behind it. The page (names, links, words) is the truth; the matter lies under it. How it is built: body/README.md -->
+  <div id="world" aria-hidden="true"><img alt=""></div>
+  <main id="rooms"></main>
+  <p id="state" role="status"></p>
+  <div id="foot">
+    <label id="seek"><span class="unseen">Find</span><input type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Find"></label>
+    <button type="button" class="word" id="shut" data-t="Close" aria-label="Close Find"><span>Close</span></button>
+    <div id="also"></div>
+    <nav id="line" aria-label="Places"></nav>
+    <div id="last"></div>
+    <div id="form"></div>
+  </div>
+  <p id="told" role="status" aria-live="polite"></p>
+  <script src="first.js"></script>
+  <script src="life.js"></script>
+  <noscript><p>MK Launcher needs JavaScript.</p></noscript>
 </body>
 </html>

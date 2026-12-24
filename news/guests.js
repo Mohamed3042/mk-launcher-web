@@ -1,222 +1,92 @@
-// Guests in MK News, the screens: what Mom sees when she opens his invite link (a welcome, then the news), what any
-// guest sees when a link is broken, ended or left, the "Paste your invite link" screen for iPhone Home Screen apps
-// (they keep their own storage, so the key saved in Safari is missing there), and his own "Invite someone" page on
-// the PC's copy. news.js owns the state and the flows; this module draws and runs the invite form.
-// No GitHub words for guests, and a guest never reads the word PC.
-import { icon } from "./icons.js";
+// Guests: what someone sees who opens his invite (a welcome, then the news), what they see when a link is broken, ended or left, the place to paste the link
+// (the iPhone's home screen keeps its own storage, so the key kept in Safari is missing there), and his own page to invite someone.
+// A guest never reads the word GitHub, nor anything about his PC. The key is only ever kept by source.js on this device; here it passes from the field to the check and is gone.
 import * as invite from "./invite.js";
-import { thumbOf, view, artName, artCss, sourceLabel } from "./story.js";
+import { ENDED } from "./data.js";
+import { said } from "./pick.js";
+import { sourceLabel, view } from "./story.js";
 
 const { OWNER, REPO } = invite;
-const KEY_ERRORS = {
-  empty: (n) => `Paste the key GitHub made for ${n}.`,
-  own: (n) => `This is your own key. Make a new one for ${n} in step 2.`,
-  classic: () => "This is a classic key, which can open all your repositories. Make a fine-grained key in step 2.",
-  "not-a-key": () => "This doesn't look like a GitHub key. Copy it again from GitHub.",
-  token: () => "GitHub refused this key. Copy it again, or make a new one in step 2.",
-  access: () => `This key can't see ${REPO}. On GitHub, set Repository access to Only select repositories, then ${REPO}.`,
-  "too-wide": (n, what) => `This key can also open your ${what}. Delete it on GitHub and make one for ${REPO} only.`,
-  write: () => "This key can change files. Delete it on GitHub and make one with Contents: Read-only.",
-  "rate-limit": () => "GitHub needs a pause. Try again in a few minutes.",
-  offline: () => "You're offline. Connect, then try again.",
-  "github-unreachable": () => "GitHub could not be reached. Try again in a moment.",
-  invalid: () => `The key works, but ${REPO} has no readable news yet. Try again in a few minutes.`,
+const WRONG = {
+  empty: (n) => `Paste the key GitHub made for ${n}.`, own: (n) => `This is your own key. Make a new one for ${n} in step 2.`, classic: () => "This is a classic key: it can open all your repositories. Make a fine-grained one in step 2.", "not-a-key": () => "This does not look like a key from GitHub. Copy it again.",
+  token: () => "GitHub refused this key. Copy it again, or make a new one in step 2.", access: () => `This key cannot see ${REPO}. On GitHub, set Repository access to Only select repositories, then ${REPO}.`, "too-wide": (n, what) => `This key can also open your ${what}. Delete it on GitHub and make one for ${REPO} only.`,
+  write: () => "This key can change files. Delete it on GitHub and make one with Contents: Read-only.", "rate-limit": () => "GitHub needs a pause. Try again in a few minutes.", offline: () => "No connection. Connect, then try again.", "github-unreachable": () => "GitHub did not answer. Try again in a moment.", invalid: () => `The key works, but ${REPO} has no news to read yet. Try again in a few minutes.`,
 };
 const until = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 export const standalone = () => globalThis.matchMedia?.("(display-mode: standalone)").matches || globalThis.navigator?.standalone === true;
 
-export function createGuests(d) {
-  const { $, esc, g, post, source } = d;
-  let made = null; // the link just made: { name, link }. Memory only, gone when the page closes.
+/** the words of each screen: [head, [sentences], [[act, word, big]], extra html] */
+export function words(kind, { name = "", canRead = false, own = false, home = false } = {}) {
+  switch (kind) {
+    case "welcome": return [`Hi ${name}`, [`${OWNER} shares his news with you: the AI news he follows, whenever you like.`], [["enter", "Start reading", 1]], `Keep the link. A press on it always opens ${OWNER}'s news.`];
+    case "ended": return ["This invite has ended", [`Ask ${OWNER} for a new link.`], [["retry", "Try again", 1], ["forget", "Forget this invite"]]];
+    case "bad": return ["This link is not whole", [`Ask ${OWNER} to send it again, then open the whole link.`], [canRead ? ["open", "Open the news", 1] : own ? ["mine", "Open my news", 1] : ["paste", "Paste the link instead", 1]]];
+    case "left": return [`You left ${OWNER}'s news`, ["Open his link again to come back."], [["paste", "Paste his link", 1]]];
+    case "owner": return ["This device opens your own news", [`This link is the invite of ${name}. Keep your own key, or switch this device to it. Switching forgets your key here.`], [["mine", "Keep my key", 1], ["switch", `Switch to the invite of ${name}`]]];
+    case "paste": return ["Paste your invite", [home ? `The home screen keeps its own storage, so it needs ${OWNER}'s link once more. Copy the link, then press Paste.` : `Open the link ${OWNER} sent you, or copy it and press Paste.`], [["fromclip", "Paste", 1]]];
+    default: return ["", [], []];
+  }
+}
 
-  // ---------- what a guest sees ----------
-  const art = (name, pos = "86% 46%") => `style="--art:${artCss(name)};--pos:${pos};--zoom:1.04"`;
-  function stateScreen(id, glyph, title, text, actions = "", extra = "") {
-    return `<section class="gscreen gs-state ${id}" aria-labelledby="gs-title" ${art("default", "70% 40%")}>
-      <div class="art" aria-hidden="true"></div>
-      <p class="gs-mark">MK News</p>
-      <div class="gs-card">
-        <div class="state-icon" aria-hidden="true">${g(glyph)}</div>
-        <h1 id="gs-title" tabindex="-1" dir="auto">${title}</h1>
-        <p>${text}</p>
-        ${actions ? `<div class="acts">${actions}</div>` : ""}${extra}
-      </div>
-    </section>`;
-  }
-  const pill = (act, glyph, label, kind = "white") => `<button class="pill ${kind} lg" type="button" data-act="${act}">${g(glyph)}<span>${label}</span></button>`;
+export function createGuests(ctx) {
+  const { D, S, esc, word, parts, source } = ctx, host = document.getElementById("rooms"); let el = null, kind = "", info = {}, load = null, busy = false;
 
-  function welcome(name) {
-    const cards = [0, 1, 2].map((k) => `<figure class="fan-card c${k} skeleton" aria-hidden="true"></figure>`).join("");
-    return `<section class="gscreen welcome" aria-labelledby="gs-title">
-      <p class="gs-mark">MK News</p>
-      <div class="fan" aria-hidden="true">${cards}</div>
-      <div class="welcome-copy">
-        <p class="kicker"><b>An invite from ${esc(OWNER)}</b></p>
-        <h1 id="gs-title" tabindex="-1" dir="auto">Hi ${esc(name)}</h1>
-        <p class="welcome-line">${esc(OWNER)} shared his news with you.</p>
-        <p class="welcome-sub">The AI news he follows, whenever you like.</p>
-        <div class="acts">${pill("guest-enter", "arrow-right", "Start reading")}</div>
-        <p class="welcome-tip">${g("link")}<span>Keep this link: tap it any time to open ${esc(OWNER)}'s news.</span></p>
-      </div>
-    </section>`;
+  function show(k, more = {}) {
+    kind = k; info = more; ctx.screen(true); if (!el) { el = document.createElement("section"); el.className = "room"; el.dataset.place = "n-guest"; host.append(el); parts.on(el, does); el.addEventListener("submit", (e) => { e.preventDefault(); pasted(el.querySelector("#paste").value); }); }
+    const [head, lines, acts, tip] = words(k, { ...more, home: standalone() }); document.title = "MK News"; el.hidden = false; el.dataset.kind = k;
+    el.innerHTML = `<div class="scroll" data-scroll><div class="greet"><p class="from">${k === "welcome" ? `An invite from ${esc(OWNER)}` : "MK News"}</p><h1 tabindex="-1" dir="auto">${esc(head)}</h1>${lines.map((l) => `<p dir="auto">${esc(l)}</p>`).join("")}
+      <div class="do start">${acts.map(([act, text, big]) => word(text, { act, cls: big ? "big" : "" })).join("")}</div>${k === "paste" ? `<form novalidate><label for="paste">Or put it here</label><input id="paste" type="text" inputmode="url" placeholder="The link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="wrong"><button type="submit" class="word" data-t="Open"><span>Open</span></button></form><p id="wrong" role="alert"></p><p>Not a guest? ${word("Connect your key", { href: "../#/connect", cls: "small" })}</p>` : ""}${tip ? `<p class="fine">${esc(tip)}</p>` : ""}</div>${k === "welcome" ? `<div class="first" aria-hidden="true"></div>` : ""}</div>`;
+    el.querySelector("h1").focus({ preventScroll: true });
   }
-  // The welcome's three cards: the top stories with real pictures, the news itself behind the invite.
-  function fillWelcome(items) {
-    const picked = [...items].filter((i) => thumbOf(i).kind === "photo" && !thumbOf(i).card).slice(0, 3);
-    for (const it of items) if (picked.length < 3 && !picked.includes(it)) picked.push(it);
-    document.querySelectorAll(".fan-card").forEach((card, k) => {
-      const it = picked[k];
-      if (!it) { card.remove(); return; }
-      const t = thumbOf(it);
-      card.classList.remove("skeleton");
-      card.style.setProperty("--art", artCss(artName(it)));
-      card.innerHTML = `<span class="art">${t.kind === "photo" ? `<img class="pic" src="${esc(t.src)}" alt="" decoding="async" referrerpolicy="no-referrer">` : ""}</span>
-        <figcaption><b>${esc(sourceLabel(it))}</b><span dir="auto">${esc(view(it).title)}</span></figcaption>`;
-    });
-    return picked[0];
-  }
+  function close() { kind = ""; info = {}; if (el) { el.hidden = true; el.textContent = ""; } ctx.screen(false); }
+  const wrong = (text) => { const p = el?.querySelector("#wrong"); if (p) p.textContent = text; el?.querySelector("#paste")?.setAttribute("aria-invalid", "true"); };
 
-  function screen(kind, ctx = {}) {
-    const name = esc(ctx.name || "");
-    switch (kind) {
-      case "welcome": return welcome(ctx.name || "");
-      case "ended": return stateScreen("ended", "clock", "This invite has ended", `Ask ${esc(OWNER)} for a new link.`,
-        pill("guest-retry", "refresh", "Try again") + pill("guest-forget", "x", "Forget this invite", "glass"));
-      case "bad": return stateScreen("bad", "alert", "This invite link is incomplete", `Ask ${esc(OWNER)} to send it again,<br>then open the whole link.`,
-        ctx.canRead ? pill("guest-open", "arrow-right", "Open the news") : ctx.own ? pill("guest-mine", "arrow-right", "Open my news")
-          : pill("guest-to-paste", "copy", "Paste the link instead", "glass"));
-      case "left": return stateScreen("left", "check", `You left ${esc(OWNER)}'s news`, "Open his link again to come back.",
-        pill("guest-to-paste", "copy", "Paste his link", "glass"));
-      case "owner": return stateScreen("owner", "user", "This device already opens your news",
-        `This link is ${name}'s invite. Keep your own key, or switch this device to ${name}'s.<br><span class="muted">Switching forgets your key here.</span>`,
-        pill("guest-keep", "check", "Keep my key") + `<button class="pill glass lg" type="button" data-act="guest-switch">${g("user")}<span dir="auto">Switch to ${name}'s invite</span></button>`);
-      case "paste": return stateScreen("paste", "link", "Paste your invite link",
-        standalone() ? `This Home Screen app keeps its own storage, so it needs ${esc(OWNER)}'s link once more. Copy the link, then tap Paste.`
-          : `Open the link ${esc(OWNER)} sent you, or copy it and tap Paste.`,
-        pill("guest-paste", "copy", "Paste link"),
-        `<form class="paste-form" data-form="paste" novalidate><label class="sr" for="paste-link">Invite link</label>
-          <input id="paste-link" type="text" inputmode="url" placeholder="Or paste it here" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="paste-error">
-          <button class="pill glass" type="submit">Open</button></form>
-        <p class="gs-error" id="paste-error" role="alert"></p>
-        <a class="link gs-owner" href="../#/connect">Not a guest? Connect your own key</a>`);
-      default: return "";
-    }
+  async function open(arrived) {
+    if (arrived.bad) { show("bad", { canRead: ctx.isGuest(), own: !ctx.isGuest() && !!source.token() }); return; }
+    if (ctx.isGuest() && source.guestToken() === arrived.token) { if (source.guest()?.name !== arrived.name) await source.becomeGuest(arrived); ctx.startGuest(); return; } // the same link, opened again
+    if (source.token() && !ctx.isGuest()) { show("owner", { name: arrived.name, invite: arrived }); return; } await accept(arrived);
   }
-  function pasteError(text) {
-    const el = $("#paste-error");
-    if (el) el.textContent = text;
-    $("#paste-link")?.setAttribute("aria-invalid", "true");
+  async function accept(arrived) { // the news loads behind the welcome: Start reading opens at once, and a dead key says so
+    await source.becomeGuest(arrived); D.reset(); show("welcome", { name: arrived.name }); const mine = source.fetchNews(); load = mine;
+    mine.then((doc) => { if (kind !== "welcome" || load !== mine) return; const top = [...(doc?.news.feed || [])].slice(0, 3), box = el.querySelector(".first"); if (box) box.innerHTML = top.map((it) => `<p><b dir="auto">${esc(it.kind === "price" ? said(it) : view(it).title)}</b><small>${esc(sourceLabel(it))}</small></p>`).join(""); }, (e) => { if (load === mine && ENDED.includes(e.code)) show("ended"); });
   }
+  async function leave() { await source.leaveGuest(); D.reset(); show("left"); }
+  async function pasted(text) { const got = invite.parseInvite(text); if (!got) { wrong("Paste the link first."); return; } if (got.bad) { wrong(`This link is not whole. Ask ${OWNER} to send it again.`); return; } await open(got); }
 
-  // ---------- his "Invite someone" page (the PC's own copy) ----------
-  function inviteView() {
-    return `<div class="page invite-page">
-      <a class="link back-link" href="#/settings">${icon("chevron-left")}Settings</a>
-      <header class="list-head"><h1 id="invite-title" tabindex="-1">Invite someone</h1>
-        <p>Each person gets a key of their own, so you can stop one without touching the others. Their link works even when your PC is off.</p></header>
-      <div class="invite-flow">
-        <section class="step" aria-labelledby="step-1"><h2 id="step-1"><b>1</b><span>Who is it for?</span></h2>
-          <div class="set-card pad"><label class="field-label" for="invite-name">Their name</label>
-            <input class="field" id="invite-name" type="text" maxlength="${invite.NAME_MAX}" placeholder="Mom" autocomplete="off" enterkeyhint="next" dir="auto"></div></section>
-        <section class="step" aria-labelledby="step-2"><h2 id="step-2"><b>2</b><span>Make <span data-who>their</span> key on GitHub</span></h2>
-          <div class="set-card pad"><a class="pill white" id="invite-github" target="_blank" rel="noopener noreferrer" aria-disabled="true" aria-describedby="invite-how">${icon("github")}<span data-github-label>Type a name first</span></a>
-            <ol class="invite-how" id="invite-how"><li>The name, 90 days and <b>Contents: Read-only</b> are filled in for you.</li>
-              <li>Under Repository access, choose <b>Only select repositories</b>, then <b>${REPO}</b>.</li>
-              <li>Press <b>Generate token</b> and copy it.</li></ol></div></section>
-        <section class="step" aria-labelledby="step-3"><h2 id="step-3"><b>3</b><span>Paste the new key</span></h2>
-          <form class="set-card pad" id="invite-form" novalidate><label class="sr" for="invite-token">New key from GitHub</label>
-            <input class="field" id="invite-token" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="invite-status">
-            <button class="pill white" type="submit">${g("check")}<span>Check key and make the link</span></button>
-            <p class="invite-status" id="invite-status" role="status"></p></form></section>
-      </div>
-      <section class="invite-ready" id="invite-ready" aria-labelledby="ready-title" hidden></section>
-    </div>`;
-  }
-  function syncName() {
-    const name = invite.cleanName($("#invite-name")?.value), link = $("#invite-github");
-    if (!link) return;
-    if (name) { link.href = invite.tokenPageURL(name); link.removeAttribute("aria-disabled"); }
-    else { link.removeAttribute("href"); link.setAttribute("aria-disabled", "true"); }
-    link.querySelector("[data-github-label]").textContent = name ? `Make ${name}'s key on GitHub` : "Type a name first";
-    $("[data-who]").textContent = name ? `${name}'s` : "their";
-  }
-  function mountInvite() {
-    made = null;
-    $("#invite-name")?.addEventListener("input", syncName);
-    $("#invite-form")?.addEventListener("submit", (e) => { e.preventDefault(); makeInvite(); });
-    $("#invite-github")?.addEventListener("click", (e) => { if (e.currentTarget.hasAttribute("aria-disabled")) { e.preventDefault(); $("#invite-name").focus(); } });
-    syncName();
-  }
-  async function makeInvite() {
-    const nameIn = $("#invite-name"), keyIn = $("#invite-token"), status = $("#invite-status"), button = $("#invite-form [type=submit]");
-    const name = invite.cleanName(nameIn.value), key = keyIn.value.trim();
-    [nameIn, keyIn].forEach((el) => el.removeAttribute("aria-invalid"));
-    delete status.dataset.tone;
-    const fail = (text, field = keyIn) => { status.textContent = text; status.dataset.tone = "error"; field.setAttribute("aria-invalid", "true"); field.focus(); };
-    if (!name) return fail("Type their name first (step 1).", nameIn);
-    button.disabled = true;
-    status.textContent = "Checking the key with GitHub…";
-    try {
-      const { expires } = await invite.checkKey(key, { own: [source.token(), source.cinemaToken(), source.guestToken()] });
-      made = { name, link: invite.inviteLink({ name, token: key }) };
-      keyIn.value = "";
-      let entry = null;
-      try { entry = (await post("/api/news/invites", { name, last4: key.slice(-4), ...(expires ? { expires } : {}) })).entry; } catch { /* the link works; the list misses it */ }
-      showReady(name, entry?.expires || expires, entry ? entry.expires_known : !!expires);
-    } catch (e) {
-      button.disabled = false;
-      fail((KEY_ERRORS[e.code] || KEY_ERRORS["github-unreachable"])(name, e.what));
-    }
-  }
-  function showReady(name, expires, known) {
-    const share = typeof navigator.share === "function", who = esc(name);
-    const ends = `${known ? "" : "about "}${until(expires || Date.now() + invite.INVITE_DAYS * 864e5)}`;
-    $(".invite-flow").hidden = true;
-    const ready = $("#invite-ready");
-    ready.innerHTML = `<div class="invite-ticket"><div class="success-icon" aria-hidden="true">${g("check")}</div>
-        <h2 id="ready-title" tabindex="-1" dir="auto">${who}'s link is ready</h2>
-        <p>Anyone with this link can read your news, so send it to ${who} only. It works until ${esc(ends)}, even when your PC is off.</p>
-        <p class="invite-url" aria-hidden="true">${esc(invite.NEWS_URL.replace(/^https:\/\//, ""))}<span>#invite=••••••••</span></p></div>
-      <div class="acts">${share ? pill("inv-share", "send", "Share link") : ""}${pill("inv-copy", "copy", "Copy link", share ? "glass" : "white")}</div>
-      <p class="invite-status" id="share-status" role="status"></p>
-      <p class="invite-warn">${g("lock")}<span>Checked with GitHub: this key reads your news and nothing else, and it can't change anything.</span></p>
-      <div class="invite-after"><button class="link" type="button" data-act="inv-again">Invite someone else</button><a class="link" href="#/settings">Done</a></div>`;
-    ready.hidden = false;
-    window.scrollTo(0, 0);
-    $("#ready-title").focus({ preventScroll: true });
-  }
-  // Share opens the phone's share sheet; where there is none, or it fails, the link is copied instead.
-  async function shareInvite() {
-    if (!made) return;
-    const status = $("#share-status");
-    try {
-      await navigator.share({ title: "MK News", text: `${OWNER} shared his news with you.`, url: made.link });
-      status.textContent = `Sent. ${made.name} can open it on any phone or computer.`;
-    } catch (e) {
-      if (e?.name === "AbortError") { status.textContent = "Not sent yet. Share or copy it when you're ready."; return; }
-      await copyInvite();
-    }
-  }
-  async function copyInvite() {
-    if (!made) return;
-    const status = $("#share-status");
-    let done = false;
-    try { await navigator.clipboard.writeText(made.link); done = true; } catch {
-      const area = document.createElement("textarea");
-      area.value = made.link; area.readOnly = true; area.className = "sr"; document.body.append(area); area.select();
-      try { done = document.execCommand("copy"); } catch { /* no clipboard at all */ }
-      area.remove();
-    }
-    status.textContent = done ? `Copied. Paste it in a message to ${made.name}.` : "This browser could not copy. Try Share, or another browser.";
-  }
-  async function act(name) {
-    switch (name) {
-      case "inv-share": await shareInvite(); break;
-      case "inv-copy": await copyInvite(); break;
-      case "inv-again": $("#view").innerHTML = inviteView(); mountInvite(); $("#invite-name").focus(); break;
-      default: break;
-    }
-  }
+  const once = (fn) => async (n) => { if (busy) return; busy = true; n.setAttribute("aria-busy", "true"); try { await fn(n); } finally { busy = false; n.removeAttribute("aria-busy"); } };
+  const does = {
+    enter: once(async () => { let failed = null; try { await load; } catch (e) { failed = e; } if (kind !== "welcome" || (failed && ENDED.includes(failed.code))) return; await ctx.startGuest(); }),
+    retry: once(async () => { try { await source.fetchNews(); } catch (e) { ctx.say(ENDED.includes(e.code) ? `It still does not open. Ask ${OWNER} for a new link.` : "No connection now. Try again in a while."); return; } await ctx.startGuest(); }),
+    open: () => ctx.startGuest(), mine: () => ctx.start(), forget: once(leave), switch: once(async () => { if (info.invite) await accept(info.invite); }), paste: () => show("paste"),
+    fromclip: once(async () => { let text = ""; try { text = await navigator.clipboard.readText(); } catch { wrong("This browser does not paste here. Put the link in the field below."); el.querySelector("#paste")?.focus(); return; } await pasted(text); }),
+  };
 
-  return { screen, fillWelcome, pasteError, inviteView, mountInvite, act };
+  // ---------- his own page: a link for one person
+  function invitePage(room) {
+    let made = null; // the link just made: only here, gone when he leaves the page
+    const name = () => invite.cleanName(room.querySelector("#who")?.value);
+    function draw() {
+      made = null; if (source.BACKUP || ctx.isGuest()) { room.innerHTML = `<div class="scroll all" data-scroll><header><h1 tabindex="-1">Invite someone</h1></header><p class="says">${esc(source.REASON.invite || "This waits for your PC.")}</p>${word("Settings", { href: "#/settings", cls: "start" })}</div>`; return; }
+      room.innerHTML = `<div class="scroll all sets" data-scroll><header><h1 tabindex="-1">Invite someone</h1><p class="sum">Each one gets a key of their own, so you can stop one without touching the others. The link works also when your PC is off.</p></header>
+        <ol class="steps"><li><h2>Who is it for?</h2><label class="unseen" for="who">Their name</label><input id="who" type="text" maxlength="${invite.NAME_MAX}" placeholder="Mom" autocomplete="off" enterkeyhint="next" dir="auto"></li>
+        <li><h2>Make <span class="whose">their</span> key</h2>${word("Type a name first", { act: "github", href: "#/invite", out: true, cls: "start make" })}<p>The name, ninety days and <b>Contents: Read-only</b> are filled in for you. Under Repository access choose <b>Only select repositories</b>, then <b>${REPO}</b>. Press <b>Generate token</b> and copy it.</p></li>
+        <li><h2>Paste the new key</h2><form novalidate><label class="unseen" for="key">The new key from GitHub</label><input id="key" type="password" placeholder="The key" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="how"><button type="submit" class="word" data-t="Check it and make the link"><span>Check it and make the link</span></button><p id="how" role="status"></p></form></li></ol></div>`; sync();
+    }
+    function sync() { const n = name(), a = room.querySelector(".make"), text = n ? `Make the key of ${n} on GitHub` : "Type a name first"; if (!a) return; if (n) { a.href = invite.tokenPageURL(n); a.removeAttribute("aria-disabled"); } else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); } a.dataset.t = text; a.firstElementChild.textContent = text; room.querySelector(".whose").textContent = n ? `${n}'s` : "their"; }
+    async function make() {
+      const who = room.querySelector("#who"), field = room.querySelector("#key"), how = room.querySelector("#how"), button = room.querySelector("form button"), n = name(), key = field.value.trim(); for (const f of [who, field]) f.removeAttribute("aria-invalid"); how.className = ""; const fail = (text, f = field) => { how.textContent = text; how.className = "bad"; f.setAttribute("aria-invalid", "true"); f.focus(); };
+      if (!n) { fail("Type the name first.", who); return; } button.disabled = true; how.textContent = "Asking GitHub what this key can open.";
+      try { const { expires } = await invite.checkKey(key, { own: [source.token(), source.cinemaToken(), source.guestToken()] }); made = { name: n, link: invite.inviteLink({ name: n, token: key }) }; field.value = ""; let entry = null; try { entry = (await D.post("/api/news/invites", { name: n, last4: key.slice(-4), ...(expires ? { expires } : {}) })).entry; } catch { /* the link works, only the list misses it */ } ready(entry?.expires || expires, entry ? entry.expires_known : !!expires, !!entry); }
+      catch (e) { button.disabled = false; fail((WRONG[e.code] || WRONG["github-unreachable"])(n, e.what)); }
+    }
+    function ready(expires, known, listed) {
+      const share = typeof navigator.share === "function", ends = `${known ? "" : "about "}${until(expires || Date.now() + invite.INVITE_DAYS * 864e5)}`;
+      room.innerHTML = `<div class="scroll all sets" data-scroll><header><h1 tabindex="-1" dir="auto">${esc(made.name)} can read</h1><p class="sum">Whoever has this link can read your news, so send it to ${esc(made.name)} only. It works until ${esc(ends)}, also when your PC is off.</p></header><div class="do start">${share ? word("Send the link", { act: "share", cls: "big" }) : ""}${word("Copy the link", { act: "copy", cls: share ? "" : "big" })}</div><p class="how" role="status"></p><p class="fine">Checked: this key reads your news and nothing else, and it can change nothing.${listed ? "" : " It could not be put in your list of guests."}</p><div class="do start">${word("Invite someone else", { act: "again" })}${word("Settings", { href: "#/settings" })}</div></div>`; room.querySelector("h1").focus({ preventScroll: true });
+    }
+    const note = (t) => { const p = room.querySelector(".how"); if (p) p.textContent = t; }, copy = async () => { if (made && (await ctx.copy(made.link, "The link is copied."))) note(`Copied. Put it into a message to ${made.name}.`); };
+    parts.on(room, { github(n, e) { if (!name()) { e.preventDefault(); room.querySelector("#who").focus(); } }, copy, again: () => { draw(); room.querySelector("#who").focus(); }, async share() { if (!made) return; try { await navigator.share({ title: "MK News", text: `${OWNER} shares his news with you.`, url: made.link }); note(`Sent. ${made.name} can open it on any phone or computer.`); } catch (e) { if (e?.name === "AbortError") note("Not sent yet."); else await copy(); } } });
+    room.addEventListener("input", (e) => { if (e.target.id === "who") sync(); }); room.addEventListener("submit", (e) => { e.preventDefault(); make(); });
+    return { el: room, enter: () => draw(), leave() { made = null; room.textContent = ""; }, key: () => false };
+  }
+  return { show, close, open, leave, invitePage, get kind() { return kind; } };
 }

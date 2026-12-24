@@ -51,7 +51,7 @@ export function compact(n) {
   if (a >= 1e3) return `${(n / 1e3).toFixed(a >= 1e4 ? 0 : 1).replace(/\.0$/, "")}k`;
   return `${Math.round(n)}`;
 }
-export const money = (v) => (v == null ? "–" : v >= 10 ? `$${v.toFixed(0)}` : v >= 1 ? `$${v.toFixed(2).replace(/\.00$/, "")}` : `$${v.toFixed(3).replace(/0+$/, "").replace(/\.$/, "")}`);
+export const money = (v) => (v == null ? "–" : v >= 10 ? `$${v.toFixed(0)}` : v >= 1 ? `$${v.toFixed(2).replace(/\.00$/, "")}` : v === 0 ? "$0" : `$${v.toFixed(3).replace(/0$/, "")}`);
 export const cleanModel = (name) => String(name || "").replace(/^[^:]+:\s*/, "");
 export const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 export const lowerFirst = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);

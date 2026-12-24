@@ -52,6 +52,8 @@ export function pairOf(list, beforeId, afterId) {
   return { a, b };
 }
 /** The thumb is at picture `i`: the nearer of the two moments goes there. They never meet and never swap. */
+/** More pictures came: the two he looks at stay the same two, wherever they stand in the longer line. */
+export function keepPair(was, m, list) { const two = m && m.a !== m.b; return pairOf(list, two ? was[m.a]?.id : undefined, two ? was[m.b]?.id : undefined); }
 export function slide({ a, b }, i, n, hold = "") {
   const who = hold || (Math.abs(i - a) < Math.abs(i - b) || (i < a) ? "a" : "b");
   return who === "a" ? { a: Math.max(0, Math.min(i, b - 1)), b, who } : { a, b: Math.min(n - 1, Math.max(i, a + 1)), who };

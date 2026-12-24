@@ -6,8 +6,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0a0a0b",
-  "theme_color": "#0a0a0b",
+  "background_color": "#050607",
+  "theme_color": "#050607",
   "icons": [
     {
       "src": "icons/backup-192.png",
@@ -28,12 +28,12 @@
   ],
   "shortcuts": [
     {
-      "name": "Reels",
-      "url": "./#/reels"
+      "name": "News",
+      "url": "./news/"
     },
     {
-      "name": "Changes",
-      "url": "./#/changes"
+      "name": "Changed",
+      "url": "./#/changed"
     }
   ]
 }

@@ -10,6 +10,8 @@ import * as I from "./news/invite.js";
 
 const meta = (n) => globalThis.document?.querySelector(`meta[name="${n}"]`)?.content || "";
 export const MODE = R.chooseMode(meta("mkl-mode"));
+// a browser that keeps nothing (site data blocked) throws at the word localStorage itself: then it lasts for this visit, in memory
+try { globalThis.localStorage; } catch { const m = new Map(); Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); }, key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } } }); }
 export const BACKUP = MODE === "backup";
 export const { REASON, NeedsPc, needsPc, bannerText, whenWords, clock, asOf, BACKUP_URL } = R;
 const REPO = meta("mkl-snapshot") || `Mohamed3042/${R.SNAPSHOT_REPO}`;
@@ -44,12 +46,13 @@ export function saveToken(value, from = "own") {
   ls.del(K.from);
   return ls.set(K.token, t);
 }
-// Forget this launcher's key and everything it read. MK Cinema's own key is left alone.
+// Forget this launcher's key and everything of his on this device: every name, picture and choice kept under our prefix, his news, both picture
+// stores. What stays is public: the files of the page. MK Cinema's own key and a guest's invite are left alone.
 export async function forget() {
-  ls.del(K.token); ls.del(K.from); ls.del(K.etag); ls.del(K.local);
+  for (const box of ["localStorage", "sessionStorage"]) try { const b = globalThis[box], keys = Array.from({ length: b.length }, (_, i) => b.key(i)); for (const k of keys) if (k.startsWith("mkl.") || OWNER_COPIES.includes(k)) b.removeItem(k); } catch { /* blocked */ }
   for (const u of B.urls.values()) URL.revokeObjectURL(u);
   B.urls.clear(); B.snap = null;
-  try { await Promise.all([caches.delete(DATA_CACHE), caches.delete(SHOT_CACHE)]); } catch { /* no Cache Storage */ }
+  try { await Promise.all((await caches.keys()).filter((k) => /^mkl-(backup|shots)-/.test(k)).map((k) => caches.delete(k))); } catch { /* no Cache Storage */ }
 }
 
 async function gh(path, { tok = token(), etag, repo = REPO } = {}) {
@@ -179,7 +182,7 @@ export async function backupApi(path, opts = {}) {
 const GUEST_CACHE = "mkn-guest-data-v1";
 const GK = { etag: "mkn.guest.etag", local: "mkn.guest.local" };
 // What this device may hold of the owner's own MK News (why lines, his work): gone before a guest's news shows.
-const OWNER_COPIES = ["mkn.feed", "mkn.feedAt", "mkn.charts", "mkn.status", "mkl.reels.cache"];
+const OWNER_COPIES = ["mkn.feed", "mkn.feedAt", "mkn.charts", "mkn.status", "mkn.saved", "mkl.reels.cache"];
 const G = { doc: null, pending: null, token: "", guest: null };
 const storage = () => { try { return globalThis.localStorage; } catch { return null; } };
 export const guest = () => I.readGuest(storage()) || G.guest;

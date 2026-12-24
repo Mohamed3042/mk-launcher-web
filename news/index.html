@@ -10,7 +10,8 @@
   <title>MK News</title>
   <meta name="description" content="Mohamed's AI news: what changed and what it means for his own apps.">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0b0908">
+  <meta name="mkl-version" content="4663dacd7d">
+  <meta name="theme-color" content="#050607">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,25 +19,26 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="../icons/news.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../icons/news-apple-touch-icon.png">
-  <link rel="preload" href="../fonts/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="../fonts/dm-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="../fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../reels.css">
+  <link rel="preload" href="../fonts/anybody-wdth.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../matter/skin.css">
+  <link rel="stylesheet" href="../body/type.css">
+  <link rel="stylesheet" href="../body/parts.css">
   <link rel="stylesheet" href="news.css">
   <script type="module" src="news.js"></script>
 </head>
-<body data-view="home">
-  <a class="skip" href="#view">Skip to the stories</a>
-  <div class="light" id="light" aria-hidden="true"><canvas width="48" height="27"></canvas></div>
-  <header class="bar" id="bar"><span class="wordmark">MK News</span></header>
-  <div class="masthead">
-    <nav class="chips" id="chips" aria-label="Topics"></nav>
-    <p class="edition" id="edition" aria-live="polite"></p>
+<body>
+  <!-- The same black skin as the launcher's. Something behind it writes to him. The page (headlines, links, words) is the truth; the matter lies under it. -->
+  <div id="world" aria-hidden="true"><img alt=""></div>
+  <main id="rooms"></main>
+  <nav id="parts" aria-label="Parts of the news"></nav>
+  <p id="state" role="status"></p>
+  <div id="foot">
+    <label id="seek"><span class="unseen">Find a story</span><input type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Find"></label>
+    <button type="button" class="word" id="shut" data-t="Close" aria-label="Close Find"><span>Close</span></button>
+    <nav id="line" aria-label="Places"></nav>
   </div>
-  <main id="view" tabindex="-1"></main>
-  <nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
-  <div class="sheet" id="sheet" hidden></div>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <noscript><p style="padding:24px;color:#f7f2ea">MK News needs JavaScript.</p></noscript>
+  <p id="told" role="status" aria-live="polite"></p>
+  <script src="../life.js"></script>
+  <noscript><p>MK News needs JavaScript.</p></noscript>
 </body>
 </html>

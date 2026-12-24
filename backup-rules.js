@@ -8,33 +8,33 @@ export const NEWS_REPO = "mk-news-snapshot";
 export const BACKUP_URL = "https://mohamed3042.github.io/mk-launcher-web/";
 
 export const REASON = {
-  start: "Starting an app needs your PC, and it's offline.",
-  open: "This app runs on your PC. It opens again when your PC is back.",
-  pc: "Programs and folders live on your PC. They come back with it.",
+  start: "Starting an app needs your PC.",
+  open: "This app runs on your PC.",
+  pc: "Programs and folders live on your PC.",
   snap: "Screenshots are taken on your PC.",
-  pins: "Pins are saved on your PC. Change them when it's back.",
-  refresh: "GitHub refreshes through your PC.",
+  pins: "Changing pins needs your PC.",
+  refresh: "Refreshing GitHub needs your PC.",
   stats: "Line counts come from your PC.",
   health: "The full health history is kept on your PC.",
   save: "Saving for later needs your PC.",
-  settings: "Shared choices are saved on your PC. Change them when it's back.",
+  settings: "Changing this needs your PC.",
   news: "Checking for new stories needs your PC.",
   invite: "Inviting needs your PC.",
-  cinema: "Changing the portfolio needs your PC, and it's offline.",
-  plans: "Plans are changed on your PC. Do it when it's back.",
-  waitold: "The board reaches this copy with the next snapshot from your PC.",
-  waitdone: "Ticking a slip off happens on your PC. Do it when it's back.",
-  default: "This needs your PC, and it's offline.",
+  cinema: "Changing the portfolio needs your PC.",
+  plans: "Changing plans needs your PC.",
+  waitold: "This comes with the next copy from your PC.",
+  waitdone: "Changing this list needs your PC.",
+  default: "This needs your PC.",
 };
 
 export const ERRORS = {
   token: "That key is wrong or has expired",
-  access: "This key can't see the snapshot repo",
-  "rate-limit": "GitHub's request limit is reached. Try again in a while.",
+  access: "This key can't see the backup repo",
+  "rate-limit": "GitHub's request limit is reached. Try again in a while",
   offline: "You're offline",
   "github-unreachable": "GitHub can't be reached",
-  invalid: "The snapshot isn't readable",
-  "no-snapshot": "No snapshot on this device yet",
+  invalid: "The copy isn't readable",
+  "no-snapshot": "No copy on this device yet",
 };
 
 export class NeedsPc extends Error {
@@ -97,11 +97,11 @@ export function asOf(at, now = Date.now(), lang = "en") {
   const d = new Date(ms), today = new Date(now), yest = new Date(now - 86400000);
   const ar = lang === "ar";
   const day = sameDay(d, today) ? "" : sameDay(d, yest) ? (ar ? "أمس " : "yesterday ")
-    : `${d.toLocaleDateString(ar ? "ar-EG" : "en-GB", { weekday: "short", day: "numeric", month: "short" })} `;
-  return ar ? `حتى ${day}${clock(ms)}` : `As of ${day}${clock(ms)} (${agoWords(ms, now)})`;
+    : `${d.toLocaleDateString(ar ? "ar-EG-u-nu-latn" : "en-GB", { weekday: "short", day: "numeric", month: "short" })} `;
+  return ar ? `آخر تحديث ${day}${clock(ms)}` : `As of ${day}${clock(ms)} (${agoWords(ms, now)})`;
 }
 export function bannerText(at, now = Date.now()) {
-  return `Your PC is offline. Showing what was true ${whenWords(at, now)}.`;
+  return `Your PC made this copy ${whenWords(at, now)}.`;
 }
 
 export function classify(status, remaining) {
