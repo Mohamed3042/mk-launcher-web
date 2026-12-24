@@ -6,11 +6,13 @@ import { pagesOf } from "../sheets-rules.js";
 export const SORTS = [["recent", "Newest"], ["busy", "Busiest"], ["name", "By name"]], FILTERS = [["all", "All"], ["live", "Sites"], ["private", "Private"], ["public", "Public"]];
 const FITS = { live: (r) => !!(r.pages || r.homepage), private: (r) => r.private, public: (r) => !r.private };
 
+/** the PC writes some repos by itself every few minutes ("News 2026-05-20 15:00"): never the first thing he sees */
+const byItself = (r) => /^\S+ \d{4}-\d\d-\d\d [\d:]{5}$/.test(r.recent?.[0]?.msg || ""), rank = (r) => (r.archived ? 2 : byItself(r) ? 1 : 0);
 /** his repos as he wants them now: [{ repo, group }]. Only the newest-first order has layers (today, this week ...) */
 export function lineUp(repos, { sort = "recent", filter = "all", now = Date.now() } = {}) {
   const all = (repos || []).filter(FITS[filter] || (() => true));
-  if (sort === "recent") return layersOf(all, now).flatMap((l) => l.repos.map((repo) => ({ repo, group: repo.archived ? "Put away" : l.label }))).sort((a, b) => (a.group === "Put away") - (b.group === "Put away"));
-  const by = sort === "busy" ? (a, b) => (b.commits_30d || 0) - (a.commits_30d || 0) || ms(b.pushed) - ms(a.pushed) : (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true });
+  if (sort === "recent") return layersOf(all, now).flatMap((l) => l.repos.map((repo) => ({ repo, group: [l.label, "Written by your PC", "Put away"][rank(repo)] }))).sort((a, b) => rank(a.repo) - rank(b.repo));
+  const by = sort === "busy" ? (a, b) => byItself(a) - byItself(b) || (b.commits_30d || 0) - (a.commits_30d || 0) || ms(b.pushed) - ms(a.pushed) : (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true });
   return [...all].sort(by).map((repo) => ({ repo, group: undefined }));
 }
 const plain = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
