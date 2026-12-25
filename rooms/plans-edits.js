@@ -8,6 +8,18 @@ export function edits({ send, away, get, put, changed, failed, t, load = async (
   let shown = null, plan = "", ops = [], flying = null, timer = 0, state = "", unsure = 0, twice = false, asking = false, left = false, said = false, from = null; // unsure: so many of the first ones may be saved already
   const why = (e) => (e instanceof R.EditError ? t(e.key) : e?.message || String(e)), entry = (d, id) => (d?.plans || []).find((p) => p.id === id);
   function lay(data, id, list) { const e = entry(data, id); if (!e?.plan) throw new R.EditError("errGone", 409); const did = R.applyOps(e.plan, list, today()); e.derived = R.derive(e.plan, e.derived); return did; }
+  const tick = (op) => op.do === "step-done" || op.do === "part-done";
+  /** lay these on a copy from the PC, one by one. open: what was not there yet (what does nothing any more has arrived; so has a requirement that stands there under a name he gave it later). no: why one cannot be done any more, though he did not take it away himself */
+  function missing(data, id, list) {
+    const e = entry(data, id), open = []; let no = null;
+    list.forEach((op, i) => {
+      const p = R.findPart(e.plan, op.part || op.id)?.part, has = (n) => !!p?.steps?.some((s) => s.text === n), after = list.slice(i + 1).filter((o) => o.part && o.part === op.part), step = op.do.startsWith("step-"); let last = R.cleanText(op.to ?? op.text), there = step && has(last), away = false;
+      for (const o of after) if (o.do === "part-remove" || (step && o.do === "step-remove" && o.text === last)) { away = true; break; } else if (step && o.do === "step-edit" && o.text === last) { last = R.cleanText(o.to); there ||= has(last); }
+      if (there && (op.do === "step-add" || (op.do === "step-edit" && after.some((o) => (o.do === "step-add" || o.do === "step-edit") && R.cleanText(o.to) === op.text)))) return; // the old name stands there only because he used it again
+      try { if (lay(data, id, [op])) open.push(op); } catch (x) { if (!there && !away && !op.do.endsWith("-remove") && !(op.do === "part-add" && p)) no ||= x; }
+    });
+    return { open, no };
+  }
   const later = (ms) => { clock.del(timer); timer = clock.set(flush, ms); };
   function end(how) { shown = null; ops = []; flying = null; unsure = 0; twice = said = false; from = null; clock.del(timer); state = how; if (keep.get()) keep.set(null); }
   function lost(e) { end("bad"); failed(why(e)); changed(); }
@@ -23,14 +35,14 @@ export function edits({ send, away, get, put, changed, failed, t, load = async (
       wait(); if (!said) { said = true; failed(why(e), true); } changed();
     }
   }
-  /** what may be saved already is laid on the PC's own copy, one by one: what does nothing there any more, or cannot be done a second time, has arrived */
+  /** what may be saved already is laid on the PC's own copy, and only what is missing there goes out */
   async function again() {
     clock.del(timer); if (!ops.length || flying || asking) return; asking = true; const fresh = await load(); asking = false; if (!ops.length || flying || left) return; if (!fresh) { wait(); return; }
-    const next = structuredClone(get()), rest = ops.slice(unsure), open = []; if (!entry(next, plan)?.plan) { lost(new R.EditError("errGone", 409)); return; }
-    if (from && entry(next, plan).sig !== from.sig && Date.now() - from.at > OLD) { end(""); changed(); return; } from = null; // long ago, and the plan went on since then: an old tick never comes back over a newer one
-    for (const op of ops.slice(0, unsure)) try { if (lay(next, plan, [op])) open.push(op); } catch { /* done before */ }
-    try { if (rest.length) lay(next, plan, rest); } catch (e) { lost(e); return; }
-    ops = [...open, ...rest]; unsure = 0; twice = true; if (!ops.length) { end("good"); changed(); return; } shown = next; state = "busy"; store(); changed(); await flush();
+    let next = structuredClone(get()); if (!entry(next, plan)?.plan) { lost(new R.EditError("errGone", 409)); return; }
+    const old = from && entry(next, plan).sig !== from.sig && Date.now() - from.at > OLD ? ops.slice(0, unsure).filter(tick) : []; let { open, no } = missing(next, plan, ops), words = no ? why(no) : ""; from = null;
+    const parts = () => JSON.stringify(entry(next, plan).plan.layers), all = parts();
+    if (open.some((op) => old.includes(op))) { next = structuredClone(get()); open = missing(next, plan, open.filter((op) => !old.includes(op))).open; if (parts() !== all) words = `${words} ${t("oldTicks")}`.trim(); } // long ago, and the plan went on since then: an old tick never comes back over a newer one
+    ops = open; unsure = 0; twice = true; if (words) failed(words); if (!ops.length) { end(words ? "bad" : "good"); changed(); return; } shown = next; state = "busy"; store(); changed(); await flush();
   }
   return {
     data: () => shown || get(), busy: () => !!(shown || flying), state: () => (state === "waiting" ? state : shown || flying ? "busy" : state), quiet() { state = ""; },
@@ -48,7 +60,7 @@ export function edits({ send, away, get, put, changed, failed, t, load = async (
     /** a new page: is there something the last one could not see arrive? */
     async wake() {
       const was = keep.get(); if (!was || shown || flying || ops.length) return; if (!was.plan || !Array.isArray(was.ops) || !was.ops.length) { keep.set(null); return; }
-      plan = was.plan; ops = was.ops; unsure = ops.length; from = { sig: was.sig, at: was.at || 0 }; if (entry(get(), plan)?.plan) { shown = structuredClone(get()); for (const op of ops) try { lay(shown, plan, [op]); } catch { /* the PC has it already */ } } changed(); await again();
+      plan = was.plan; ops = was.ops; unsure = ops.length; from = { sig: was.sig, at: was.at || 0 }; if (entry(get(), plan)?.plan) { shown = structuredClone(get()); missing(shown, plan, ops); } changed(); await again();
     },
   };
 }
