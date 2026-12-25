@@ -8,6 +8,7 @@ import { createWorld } from "../body/world.js";
 import * as parts from "../body/parts.js";
 import { createVersion } from "../body/version.js";
 import { ago, esc, count } from "../body/words.js";
+import { lookedWords } from "./pick.js";
 import { createData, isGuest } from "./data.js";
 import { read } from "./where.js";
 import { createTen } from "./ten.js";
@@ -29,14 +30,14 @@ const PARTS = [["ten", "Top ten"], ["topics", "Stories"], ["prices", "Prices"], 
 const row = createRow({ line: nav, href: (id) => (id === "news" ? "#/ten" : `../${write(id)}`) });
 let here = null, at = null, hush = 0, screen = false;
 
-const D = createData({ changed, ended: () => guests.show("ended") }), S = D.S;
+const D = createData({ changed, ended: () => guests.show("ended"), closed: () => location.reload() }), S = D.S;
 function changed(what) { if (screen) return; condition(); here?.room.update?.(what); }
 function say(text) { clearTimeout(hush); told.textContent = text; told.classList.toggle("on", !!text); if (text) hush = setTimeout(() => told.classList.remove("on"), Math.max(3200, text.length * 70)); }
 async function copy(text, done = "Copied.") { try { await navigator.clipboard.writeText(text); say(done); return true; } catch { const a = document.createElement("textarea"); a.value = text; a.readOnly = true; a.className = "unseen"; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch { /* no clipboard */ } a.remove(); if (ok) say(done); else window.prompt("Copy this", text); return ok; } }
 
 // ---- words about the news itself
 const newest = () => (isGuest() ? source.newsAt() : S.status?.last?.at || 0);
-const updated = () => { if (S.checking || S.status?.refreshing) return "Looking for news now."; const t = newest(), n = Object.keys(S.status?.last?.counts || {}).length; return t ? `${n && !isGuest() ? `${count(n, "source")}, looked` : "Looked"} ${ago(t)}.` : ""; };
+const updated = () => { if (S.checking || S.status?.refreshing) return "Looking for news now."; return lookedWords(isGuest() ? { at: newest() } : S.status?.last); };
 /** why there is nothing: [one word for the skin, a sentence] */
 function nothing() {
   if (isGuest()) return S.offline ? ["Nothing yet", "No connection. The news stays on this device once it has come."] : S.error ? ["Nothing yet", "The news did not come. Try again in a while."] : S.asked ? ["Nothing yet", `${invite.OWNER}'s news fills through the day.`] : ["", "The news is on its way."];

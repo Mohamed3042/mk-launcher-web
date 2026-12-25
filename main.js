@@ -85,7 +85,7 @@ last.addEventListener("click", (e) => { const b = e.target.closest("[data-last]"
 store.on((news) => { lately(); if (news.has("status")) act.woke(); if (news.has("online")) world.cold(s.online === false); if (here?.room) here.room.update?.(news); if (!line.busy || line.text) line.again(); condition(); });
 function condition() { // one sentence at the upper edge, only when something is not as usual
   let text = "", link = "";
-  if (BACKUP) { text = s.snapAt ? source.bannerText(s.snapAt) : ""; if (s.back) { text = "Your PC is back."; link = parts.word("Open the launcher", { href: source.liveOrigin() || s.origin, cls: "small" }); } }
+  if (BACKUP) { text = s.snapAt ? source.bannerText(s.snapAt, Date.now(), keyOver) : ""; if (keyOver && s.snapAt) link = parts.word("New key", { href: "#/connect", cls: "small" }); if (s.back) { text = "Your PC is back."; link = parts.word("Open the launcher", { href: source.liveOrigin() || s.origin, cls: "small" }); } }
   else if (s.online === false) { text = `Your PC is not answering.${s.savedAt ? ` This is how it was ${words.ago(s.savedAt)}.` : ""}`; if (s.backupUrl || source.BACKUP_URL) link = parts.word("Open the backup", { href: s.backupUrl || source.BACKUP_URL, cls: "small", out: true }); }
   else if (store.error("status")) text = `Your PC answers with an error.${s.savedAt ? ` This is how it was ${words.ago(s.savedAt)}.` : ""}`;
   else if (store.late("status") && s.savedAt && Date.now() - s.savedAt > 60e3) text = `Your PC is slow to answer. This is how it was ${words.ago(s.savedAt)}.`; // younger than a minute = as good as now
@@ -108,10 +108,11 @@ document.addEventListener("visibilitychange", () => store.look()); addEventListe
 
 // ---- the copy that works without the PC: everything comes from the newest snapshot
 let busy = false;
+var keyOver = false; // GitHub no longer takes the key: he goes on reading the copy, and the upper edge says so (var: condition() may run before this line)
 async function snapshot(first = false) {
   if (busy || !source.token()) return; busy = true;
-  try { const was = source.snapshotAt(); await source.fetchSnapshot(); if (first || source.snapshotAt() !== was) { s.snapAt = source.snapshotAt(); store.again(); condition(); } }
-  catch (e) { if (e.code === "token" || e.code === "access") { say(e.message); address.go("#/connect"); } else if (first) say(s.snapAt ? `${words.esc(e.message)}. This is the copy on this device.` : e.message); } finally { busy = false; }
+  try { const was = source.snapshotAt(); await source.fetchSnapshot(); if (keyOver) { keyOver = false; condition(); } if (first || source.snapshotAt() !== was) { s.snapAt = source.snapshotAt(); store.again(); condition(); } }
+  catch (e) { const what = source.keyEnded(e.code, s.snapAt); if (e.code === "token") { try { sessionStorage.setItem("key.ended", `${e.message}.`); } catch { /* blocked */ } history.replaceState(null, "", "#/connect"); location.reload(); } else if (what === "connect") { say(e.message); address.go("#/connect"); } else if (what === "say") { keyOver = true; condition(); } else if (first) say(s.snapAt ? `${words.esc(e.message)}. This is the copy on this device.` : e.message); } finally { busy = false; }
 }
 async function backup() {
   html.classList.add("backup"); world.cold(true); if (!source.token()) await source.forget(); // without the key nothing of his is kept, whatever was written last

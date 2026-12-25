@@ -9,6 +9,7 @@ import { repoOfApp, lineOf } from "../body/store.js";
 import { momentsOf, pairOf } from "../sheets-rules.js";
 import { goodOnes, dark, later } from "../body/pictures.js";
 import { needsPc } from "../backup-rules.js";
+import { CUT } from "../body/act.js";
 
 const MATTER = { up: "up", waking: "starting", fallen: "fallen", sleep: "down" }; // THING's words -> what the skin does
 
@@ -20,7 +21,7 @@ export default { still: "skin", async matter(stage, room) { const { mountThing }
 
   const span = (t) => { const x = t ? ago(t) : ""; return !x || x === "just now" ? "" : x.endsWith(" ago") ? ` for ${x.slice(0, -4)}` : ` since ${x.replace(/^on /, "")}`; }; // "Running for 5 min", "Running since yesterday", "Running since 3 Dec"
   function sentence(a, t, st) {
-    const m = s.status[a.id]?.ms; if (away()) return ctx.backup ? "It runs on your PC." : "Your PC is not answering."; if (a.type === "page") return "A page. It is always there."; if (st === "waking") return "Starting.";
+    const m = s.status[a.id]?.ms; if (away()) return ctx.backup ? "It runs on your PC." : "Your PC is not answering."; if (a.type === "page") return "A page. It is always there."; if (st === "waking") return "Starting."; if (s.status[a.id]?.state === "unreachable") return CUT;
     if (st === "up") return `${t.site ? "It answers" : "Running"}${span(t.since)}.${m > 2000 ? ` Slow: it took ${quick(m).replace(" ", "\u00a0")} to answer.` : ""}`; if (st === "fallen") return `It fell by itself ${ago(t.since)}.`;
     if (st === "sleep") return t.site ? `It does not answer${t.code ? ` (${t.code})` : ""}.` : `Asleep${span(t.since)}.`; return "Not checked yet.";
   }

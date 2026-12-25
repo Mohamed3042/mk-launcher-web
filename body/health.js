@@ -10,7 +10,8 @@ export function healthWords(h, range, now = Date.now(), off = false) {
   const name = (RANGES.find((r) => r[0] === range) || RANGES[0])[1], seen = (h?.points || []).filter((p) => p.up != null); if (!seen.length) return { line: `Nobody looked in the last ${name}.`, answer: "", falls: [] };
   const up = h.uptime ?? seen.reduce((a, p) => a + p.up, 0) / seen.length, answers = seen.filter((p) => p.up > 0 && p.ms != null).map((p) => p.ms).sort((a, b) => a - b), mid = answers[Math.floor(answers.length / 2)], worst = Math.max(0, ...seen.map((p) => p.max || 0));
   const falls = [...(h.outages || [])].map((o) => ({ from: ms(o.from), to: ms(o.to) || now, secs: o.secs })).sort((a, b) => b.from - a.from);
-  return { line: up >= 0.9995 && !falls.length ? `It ran all ${name}.` : up <= 0 ? `It did not run in the last ${name}.` : `It ran ${up < 0.005 ? "less than 1" : pct(up)} % of the last ${name}.`, answer: mid == null ? "" : off ? `It answered in ${quick(mid)} while it ran.` : `It answers in ${quick(mid)}${worst > mid * 3 && worst > 400 ? `, once it took ${quick(worst)}` : ""}.`,
+  const all = seen.length * (h.step || 0) * 1000 >= 0.95 * DAY * (RANGES.find((r) => r[0] === range) || RANGES[0])[2]; // was somebody looking all the time?
+  return { line: up >= 0.9995 && !falls.length ? (all ? `It ran all ${name}.` : `It ran whenever the PC looked in the last ${name}.`) : up <= 0 ? `It did not run in the last ${name}.` : `It ran ${up < 0.005 ? "less than 1" : pct(up)} % of the last ${name}.`, answer: mid == null ? "" : off ? `It answered in ${quick(mid)} while it ran.` : `It answers in ${quick(mid)}${worst > mid * 3 && worst > 400 ? `, once it took ${quick(worst)}` : ""}.`,
     falls: falls.map((o) => ({ ...o, when: `${now - o.from < DAY ? "" : `${date(o.from)}, `}${clock(o.from)} to ${now - o.to < 60e3 ? "now" : clock(o.to)}`, long: long(o.secs) })) };
 }
 /** the vein as n places from old to new: 0 = it was away, 1 = it ran, null = nobody looked */

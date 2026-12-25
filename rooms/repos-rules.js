@@ -1,5 +1,5 @@
 // What the repos room decides without a page, so Node can test it.
-import { ms, dayKey, ago, clock, count } from "../body/words.js";
+import { ms, dayKey, ago, clock, count, plain } from "../body/words.js";
 import { isStale, layersOf } from "../scenes-rules.js";
 import { pagesOf } from "../sheets-rules.js";
 
@@ -15,7 +15,6 @@ export function lineUp(repos, { sort = "recent", filter = "all", now = Date.now(
   const by = sort === "busy" ? (a, b) => byItself(a) - byItself(b) || (b.commits_30d || 0) - (a.commits_30d || 0) || ms(b.pushed) - ms(a.pushed) : (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true });
   return [...all].sort(by).map((repo) => ({ repo, group: undefined }));
 }
-const plain = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
 /** what he types against one repo: every word must begin something in it. 0 = no, the name counts most */
 export function fits(repo, text) {
   const name = plain(repo.name), rest = plain(`${repo.description || ""} ${repo.language || ""} ${(repo.recent || []).filter((c) => c.visible !== false).slice(0, 3).map((c) => c.plain || c.msg).join(" ")}`).split(/[^\p{L}\p{N}]+/u); let s = 1;
@@ -43,9 +42,12 @@ export function facts(repo, now = Date.now()) {
   const r = (repo.releases || [])[0], n = repo.commits_30d || 0;
   return [n ? `${count(n, "change")} in 30 days.` : "Quiet for 30 days.", `Touched ${ago(repo.pushed, now)}.`, r ? `Released ${r.tag || r.name} ${ago(r.date, now)}.` : "", [repo.private ? "Private" : "Public", repo.language].filter(Boolean).join(", ") + ".", repo.archived ? "Put away." : ""].filter(Boolean);
 }
-/** the days of one repo, newest first: { key, lines (what he can see), quiet (how many nobody sees) } */
+/** how many changes of that day did not come along: only the last twelve of a repo do, the count of a day is whole (up to a hundred in 30 days) */
+export const unsaid = (repo, day) => Math.max(0, (repo?.days?.[day] || 0) - (repo?.recent || []).filter((c) => dayKey(c.date) === day).length);
+/** the days of one repo, newest first: { key, lines (what he can see), quiet (how many nobody sees), more (how many only GitHub tells) } */
 export function daysOf(repo) {
   const quiet = new Map(); for (const c of repo?.recent || []) if (c.visible === false && ms(c.date)) quiet.set(dayKey(c.date), (quiet.get(dayKey(c.date)) || 0) + 1);
   const pages = pagesOf(repo).map((p) => ({ ...p, lines: once(p.lines), quiet: quiet.get(p.key) || 0 })), have = new Set(pages.filter((p) => p.lines.length).map((p) => p.key));
-  return [...pages.filter((p) => p.lines.length || !quiet.has(p.key)), ...[...quiet].filter(([k]) => !have.has(k)).map(([key, n]) => ({ key, lines: [], quiet: n }))].sort((a, b) => b.key.localeCompare(a.key));
+  const known = [...pages.filter((p) => p.lines.length || !quiet.has(p.key)), ...[...quiet].filter(([k]) => !have.has(k)).map(([key, n]) => ({ key, lines: [], quiet: n }))], there = new Set(known.map((d) => d.key));
+  return [...known, ...Object.keys(repo?.days || {}).filter((k) => repo.days[k] && !there.has(k)).map((key) => ({ key, lines: [], quiet: 0 }))].map((d) => ({ ...d, more: unsaid(repo, d.key) })).sort((a, b) => b.key.localeCompare(a.key));
 }

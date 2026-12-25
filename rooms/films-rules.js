@@ -1,9 +1,8 @@
 // The rules of the room Films, without the page: what stands under a film, what a run on the PC says, which cut wins. Which films belong together, the order and what the site shows are in ../cinema-rules.js.
 import * as R from "../cinema-rules.js";
-import { count } from "../body/words.js";
+import { count, plain } from "../body/words.js";
 
 export const SORTS = [["best", "Best"], ["new", "Newest"]], SEEK = 5;
-const plain = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
 /** the films he blinks through: sorted, of one product, with all the words he typed */
 export function lineUp(choices, { sort = "best", product = "all", text = "" } = {}) { const w = plain(text).split(/\s+/).filter(Boolean); return R.sortChoices(R.filterChoices(choices, product), sort).filter((c) => { const all = plain([...c.members.map((m) => m.title), c.product, c.langs].join(" ")); return w.every((x) => all.includes(x)); }); }
 /** where he stands when he comes: the film he asked for, the last one, the one on his site, the first */
@@ -27,7 +26,7 @@ export function jobOf(j, { seen = 0, gone = 0 } = {}) {
   if (!j?.kind || !j.running && (j.started !== seen || j.started === gone)) return null;
   const what = j.kind === "rank" ? (j.film === "all" ? "Finding the best cuts of all films" : `Finding the best cuts of ${R.publicName(j.title || "this film")}`) : `Putting ${R.publicName(j.title || "it")} on your site`;
   if (j.running) return { state: "runs", text: what, now: j.label || "", steps: R.stepRows(j) };
-  return j.ok ? { state: "done", text: j.kind === "rank" ? "The best cuts are found." : `${R.publicName(j.title || "It")} is on your site.`, now: "", steps: [] } : { state: "bad", text: j.kind === "rank" ? "The cuts were not found." : "It did not reach your site.", now: j.error || "It stopped. Try again.", steps: R.stepRows(j) };
+  return j.ok ? { state: "done", text: j.kind === "rank" ? "The best cuts are found." : `${R.publicName(j.title || "It")} is on your site.`, now: j.note || "", steps: [] } : { state: "bad", text: j.kind === "rank" ? (j.found && j.film === "all" ? `The best cuts of ${j.found} of ${j.n} films are found.` : "The cuts were not found.") : "It did not reach your site.", now: j.error || "It stopped. Try again.", steps: R.stepRows(j) };
 }
 /** what goes to the site: for every language its film, the cuts in film order, their names, the public name and line */
 export function pickOf(c, own) { const lead = R.leadFor(c), cuts = {}, labels = {}, copy = {}, ids = []; for (const id of new Set(Object.values(lead))) { const o = own(id); if (!o?.info?.ranked) continue; cuts[id] = R.inFilmOrder(o.sel, o.info.cuts); labels[id] = o.labels; copy[id] = o.copy; ids.push(id); } return { lead, cuts, labels, copy: R.copyBody(ids, copy) }; }
@@ -43,3 +42,10 @@ export const rename = (labels, cut, text) => { const t = String(text).replace(/\
 export const rowsOf = (list, data) => list.map((c) => ({ id: c.id, name: R.publicName(c.title), note: [c.product, c.en && c.ar ? "English and Arabic" : c.ar ? "Arabic" : "", onSite(c, data)].filter(Boolean).join(", "), end: [c.best == null ? "" : `${c.best}`, R.clock(c.seconds)].filter(Boolean).join(", ") }));
 /** what one language of his site shows */
 export function siteOf(lang, data, backup = false) { const x = R.leadInfo(lang, data); if (!x) return null; const film = x.film, picked = x.pending && !backup ? (data.films || []).find((f) => f.id === x.picked) : null; return { lang: lang === "en" ? "English" : "Arabic", name: x.name, id: film?.id || "", facts: [film ? R.clock(film.seconds) : "Built into the site, no film", x.item?.chapters ? count(x.item.chapters, "chapter") : "", x.item?.cuts?.length ? count(x.item.cuts.length, "cut") : ""].filter(Boolean), next: x.pending && !backup ? `You chose ${picked ? R.publicName(picked.title) : "another one"}. The site still shows this.` : "" }; }
+
+// ---------- what he chose and has not sent yet, kept on this device: a press on another room takes nothing away ----------
+const told = (info) => [JSON.stringify([(info?.cuts || []).map((c) => c.id), info?.selected || [], info?.labels || {}]), JSON.stringify(copyOf(info))];
+/** null when all of it is on the PC already */
+export function draftOf(o) { const [picks, name] = told(o.info), sel = JSON.stringify([o.sel, o.labels]) !== JSON.stringify([o.info.selected || [], o.info.labels || {}]), copy = JSON.stringify(copyOf(null, o.copy)) !== name; return sel || copy ? { picks, name, ...(sel ? { sel: o.sel, labels: o.labels } : {}), ...(copy ? { copy: o.copy } : {}) } : null; }
+/** the film as the PC tells it, with his draft over it. A draft made from other cuts, or before a later choice, is left out */
+export function withDraft(info, draft, typed) { const [picks, name] = told(info), mine = draft?.sel && draft.picks === picks; return { info, sel: [...(mine ? draft.sel : info.selected || [])], labels: { ...(mine ? draft.labels : info.labels) }, copy: copyOf(info, typed || (draft?.name === name ? draft.copy : undefined)) }; }

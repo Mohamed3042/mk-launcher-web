@@ -1,11 +1,11 @@
 // The rules of the room Changed, without the page: what one stitch is, what is said about it, where he stood last time, the numbers, two moments of one app.
-import { ms, dayKey, dayName, clock, count, repoWords, DAY } from "../body/words.js";
+import { ms, dayKey, dayName, clock, count, repoWords, plain, DAY } from "../body/words.js";
 import { appOfRepo, repoOfApp, lineOf, reasonOf } from "../body/store.js";
+import { unsaid } from "./repos-rules.js";
 import { isWork } from "../changes-rules.js";
 import { allNew, isStale } from "../scenes-rules.js";
 
 export const KINDS = [["all", "All"], ["pictures", "Pictures"], ["updates", "Updates"]], DAYS = 21;
-const plain = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
 /** where the light stands when he comes: on the newest one; when that has no picture, on the newest picture, if it is hardly older */
 export function firstOf(list, fits = () => true) { const last = list.length - 1; for (let i = last; i >= 0 && list[last].t - list[i].t < 1.5 * DAY; i--) if (list[i].pics.some(fits)) return i; return Math.max(0, last); }
 /** a lone column in the middle of an empty page (a sign-in, a key to paste): nothing to greet him with. Beside the column it is calm, a slow shade at most. RGBA pixels of a small copy */
@@ -15,7 +15,7 @@ export function stitches(s, { kind = "all", thing = "", text = "", now = Date.no
   const out = new Map(), from = now - days * DAY; // the pictures are few and stay however old they are
   const at = (key, day, make) => { const id = `${day}.${key}`; if (!out.has(id)) out.set(id, { id, key, day, t: 0, lines: [], pics: [], ...make() }); return out.get(id); };
   for (const r of s.github?.repos || []) { if (!isWork(r.name)) continue; const app = appOfRepo(s, r), key = app?.id || r.name;
-    for (const c of r.recent || []) { const t = ms(c.date); if (c.visible === false || !lineOf(c) || t < from) continue; const x = at(key, dayKey(t), () => ({ name: app?.name || repoWords(r.name), app: app?.id || "", repo: r.name, url: r.url })); x.lines.push({ text: lineOf(c), t, url: c.url || r.url }); x.t = Math.max(x.t, t); } }
+    for (const c of r.recent || []) { const t = ms(c.date); if (c.visible === false || !lineOf(c) || t < from) continue; const x = at(key, dayKey(t), () => ({ name: app?.name || repoWords(r.name), app: app?.id || "", repo: r.name, url: r.url, more: unsaid(r, dayKey(t)) })); x.lines.push({ text: lineOf(c), t, url: c.url || r.url }); x.t = Math.max(x.t, t); } }
   for (const c of s.shots?.changes || []) { const app = s.byId?.[c.app], t = ms(c.t); if (!c.before || !app || app.hidden) continue; const repo = repoOfApp(s, app), x = at(c.app, dayKey(t), () => ({ name: app.name, app: app.id, repo: repo?.name || "", url: repo?.url || app.repo || "" }));
     x.pics.push({ id: c.id, size: c.size, after: c.src, small: c.thumb || c.src, before: c.before.src, boxes: c.boxes || [], all: allNew(c.boxes), t, was: ms(c.before.t), why: reasonOf(s, c) }); x.t = Math.max(x.t, t); }
   const words = plain(text).split(/\s+/).filter(Boolean);

@@ -3,6 +3,7 @@ import * as source from "../source.js";
 import * as H from "../host-rules.js";
 
 const NO_PC = "Your PC is not answering.";
+export const CUT = "Tailscale does not answer on your PC, so nobody can tell if it runs.";
 /** ask(path, { method, body }): the PC's API, or the snapshot in the backup. Errors are plain sentences; code "offline" = nobody answered. */
 export function createAsk({ backup = source.BACKUP, fetcher = (...a) => fetch(...a) } = {}) {
   const BROKE = (saving) => `Your PC could not ${saving ? "save" : "read"} that. Try again; if it keeps failing, restart the launcher on your PC.`; // its own words are for the log
@@ -54,6 +55,7 @@ export function createAct({ store, ask, say, host, backup = source.BACKUP, phone
     press(id, how = {}) {
       const app = s.byId[id], st = s.status[id]?.state; if (!app) return false;
       if (!backup && s.online === false && app.type === "app") { say(NO_PC, id); store.load("status"); return false; } // nothing would come: an empty page, and "opened just now" that never was
+      if (!backup && st === "unreachable") { say(CUT, id); store.load("status"); return false; }
       if (st === "starting") { waits.set(id, Date.now()); say("It is starting. It opens by itself.", id); return true; }
       if (!backup && app.type === "app" && st === "down") { if (s.canStart[id]) return act.start(id, { open: true }); say("Off. Only your PC itself can start it.", id); return false; }
       return act.open(id, how);
@@ -67,9 +69,9 @@ export function createAct({ store, ask, say, host, backup = source.BACKUP, phone
     },
     /** a note for the history: he stopped it himself. Nothing is stopped */
     stopped: (id) => tried(() => post("/api/stopped", { id }), "Noted. It was you.").then((r) => { store.load("history"); return r; }),
-    async pins(next) { const was = s.pins, done = store.hold("apps"); s.pins = next; store.tell("pins"); try { s.pins = (await post("/api/pins", { pins: next })).pins; store.tell("pins"); return true; } catch (e) { s.pins = was; store.tell("pins"); say(e.message); return false; } finally { done(); } },
-    keep: (id, on = true) => twice(`keep ${id}`) ? false : act.pins(on ? [...s.pins.filter((p) => p !== id), id] : s.pins.filter((p) => p !== id)), // keep close = pin
-    first: (id) => act.pins([id, ...s.pins.filter((p) => p !== id)]),
+    async pins(next, change) { const was = s.pins, done = store.hold("apps"); s.pins = next; store.tell("pins"); try { s.pins = (await post("/api/pins", change)).pins; store.tell("pins"); return true; } catch (e) { s.pins = was; store.tell("pins"); say(e.message); return false; } finally { done(); } },
+    keep: (id, on = true) => twice(`keep ${id}`) ? false : act.pins(on ? [...s.pins.filter((p) => p !== id), id] : s.pins.filter((p) => p !== id), { id, on: !!on }), // keep close = pin
+    first: (id) => act.pins([id, ...s.pins.filter((p) => p !== id)], { id, first: true }),
     async picture(id) { if (twice(`picture ${id}`)) return false; const r = await tried(() => post("/api/shots/snap", id ? { id } : { all: true }), id ? "Taking a new picture." : (x) => `Taking pictures of ${x.queued.length}.`); if (r) store.soon("shots", 20e3, 60e3); return r; },
     async program(id) { if (twice(`program ${id}`)) return false; if (!backup) store.device.set("pcOpened", [id, ...store.device.get("pcOpened", []).filter((x) => x !== id)].slice(0, 24)); return tried(() => post("/api/pc/open", { id }), s.client.pc ? "Opening." : "Opening on your PC."); },
     file: (root, path) => tried(() => post("/api/files/open", { root, path }), "Opening on your PC."),

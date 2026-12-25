@@ -1,4 +1,5 @@
 // Pure rules of the home: what state a thing is in, how much he probably wants it now, what the words say, where the wheel leads. No page, no GPU. Tests: tests/web/things.test.mjs, front.test.mjs
+import { plain } from "../body/words.js";
 export const DAY = 86400;
 /** a whole place [x, y, half size, how near, turn, side out]: what a device saved for a new thing has only the first three */
 export const whole = (p) => [p[0], p[1], p[2], p[3] ?? 0.4, p[4] ?? 0, p[5] ?? 0];
@@ -35,7 +36,7 @@ export const STATE_WORDS = { up: "running", sleep: "asleep", fallen: "fallen, ne
 export const say = (a, now, st = stateOf(a, now)) => [a.name, STATE_WORDS[st], a.away ? "needs your PC" : "", a.changed ? "changed " + ago(now, a.changed) : "", a.last ? "opened " + ago(now, a.last) : ""].filter(Boolean).join(", ");
 
 // Typing: every word he typed must start a word of the name (or sit in it), the name before the description. 0 = no match.
-const LETTERS = /[^\p{L}\p{N}]+/u, plain = (s) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+const LETTERS = /[^\p{L}\p{N}]+/u;
 export function match(a, q, common = new Set()) {
   q = plain(q).trim(); if (!q) return 1;
   const name = plain(a.name), words = plain(`${a.name} ${a.name_ar || ""}`).split(LETTERS), about = plain(`${a.about || ""} ${a.group || ""}`).split(LETTERS), own = words.filter((x) => !common.has(x));

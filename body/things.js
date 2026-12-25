@@ -9,7 +9,7 @@ export function thingsOf(s, { backup = false } = {}) {
   const last = new Map(s.recents.map((r) => [r.id, r.at])), by = new Map(); for (const c of [...s.history].sort((a, b) => ms(a.t) - ms(b.t))) by.set(c.app, c.by || null);
   const pc = !backup && s.online !== false, now = Date.now();
   return s.apps.map((a) => { const st = s.status[a.id], pin = s.pins.indexOf(a.id), site = a.type !== "app";
-    return { id: a.id, name: a.name, name_ar: a.name_ar || "", about: a.about || "", group: a.group, color: a.color, url: a.url, site, start: pc && !!s.canStart[a.id], state: st?.state || (a.type === "page" ? "up" : null), code: st?.code ?? null, since: sec(st?.since),
+    return { id: a.id, name: a.name, name_ar: a.name_ar || "", about: a.about || "", group: a.group, color: a.color, url: a.url, site, start: pc && !!s.canStart[a.id], state: st?.state === "unreachable" ? null : st?.state || (a.type === "page" ? "up" : null), code: st?.code ?? null, since: sec(st?.since),
       by: by.get(a.id) || null, week: s.overview[a.id]?.d7 ?? 0, last: sec(last.get(a.id)), pin: pin < 0 ? null : pin, changed: sec(newLook(s.shots.changes, s.recents, a.id, now)?.t), away: !pc && !site }; });
 }
 const waking = (a) => ({ has: () => a.state === "starting" });

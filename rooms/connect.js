@@ -3,6 +3,7 @@ import { esc } from "../body/words.js";
 
 export default { still: "skin", open(ctx) {
   const { el, source, parts } = ctx; let busy = false, error = "", cinema = null;
+  try { error = sessionStorage.getItem("key.ended") || ""; sessionStorage.removeItem("key.ended"); } catch { /* blocked */ }
   const draw = () => { const typed = el.querySelector("#key")?.value || ""; el.innerHTML = `<div class="scroll"><form class="connect" autocomplete="off"><h1 tabindex="-1">${source.token() ? "The key" : "The backup"}</h1><p>When your PC is off, this shows what was last true. It needs a read-only GitHub key, once.</p>
       ${cinema ? parts.word("Use Cinema's key", { act: "cinema", cls: "big" }) : ""}
       <label><span>Key</span><input id="key" type="password" autocapitalize="none" spellcheck="false" required aria-describedby="said"${error ? ` aria-invalid="true"` : ""}></label><p id="said" role="alert">${esc(error)}</p>

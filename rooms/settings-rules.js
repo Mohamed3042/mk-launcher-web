@@ -46,7 +46,7 @@ export function versionWords(h) { const u = h?.update || {}; return `${h?.versio
 const COPY = { pushed: "went out", current: "went out", working: "is going out now", waiting: "goes out soon", error: "could not go out", refused: "was held back by the leak check", published: "went out", off: "is off" };
 /** the three things that live on the web: the copy of the data, the page, the news for guests. need = it does not work */
 export function backupLines(h) {
-  const b = h?.backup || {}, line = (name, p, at) => (!p?.state ? null : { need: ["error", "refused"].includes(p.state), text: `${name} ${COPY[p.state] || "is unknown"}${at && !["working", "off", "waiting"].includes(p.state) ? ` ${ago(at)}` : ""}.${p.detail ? ` ${p.detail}` : ""}` });
+  const b = h?.backup || {}, line = (name, p, at) => { const bad = ["error", "refused"].includes(p?.state), when = bad ? p.checked_at : at; return !p?.state ? null : { need: bad, text: `${name} ${COPY[p.state] || "is unknown"}${when && !["working", "off", "waiting"].includes(p.state) ? ` ${ago(when)}` : ""}.${bad && at ? ` It last went out ${ago(at)}.` : ""}${p.detail ? ` ${p.detail}` : ""}` }; };
   const news = line("The news for guests", b.news, b.news?.pushed_at); if (news && b.news.held) news.text += ` ${count(b.news.held, "story", "stories")} held back.`;
   return [line("The backup copy", b.snapshot, b.snapshot?.pushed_at), line("Its page", b.web, b.web?.published_at), news].filter(Boolean);
 }

@@ -100,14 +100,16 @@ export function asOf(at, now = Date.now(), lang = "en") {
     : `${d.toLocaleDateString(ar ? "ar-EG-u-nu-latn" : "en-GB", { weekday: "short", day: "numeric", month: "short" })} `;
   return ar ? `آخر تحديث ${day}${clock(ms)}` : `As of ${day}${clock(ms)} (${agoWords(ms, now)})`;
 }
-export function bannerText(at, now = Date.now()) {
-  return `Your PC made this copy ${whenWords(at, now)}.`;
+export function bannerText(at, now = Date.now(), ended = false) {
+  return `${ended ? "The key can no longer see the backup. " : ""}Your PC made this copy ${whenWords(at, now)}.`;
 }
+/** what to do when GitHub no longer takes the key: "connect" (it ended, and the copy went with it; or there is nothing to show), "say" (it may not look any more: he goes on reading the copy), "" (it is something else) */
+export const keyEnded = (code, copyAt) => (code === "token" ? "connect" : code !== "access" ? "" : copyAt ? "say" : "connect");
 
 export function classify(status, remaining) {
   if (status === 403 && remaining === "0") return "rate-limit";
-  if (status === 401 || status === 403) return "token";
-  if (status === 404) return "access";
+  if (status === 401) return "token";
+  if (status === 403 || status === 404) return "access";
   return "github-unreachable";
 }
 export function cleanToken(t) {

@@ -1,32 +1,55 @@
-// What he changes in a plan: it shows at once, goes to the PC in small groups (each is a commit there), and when it fails the PC's own copy stands again with the reason. No page in here.
+// What he changes in a plan: it shows at once and goes to the PC in small groups (each is a commit there). When the PC says no, its own copy stands again with the reason. When nobody answered,
+// everything stays on the screen (and on this device) and goes out again; what the PC had saved all the same is taken out first, so nothing is done twice. No page in here.
 import * as R from "../plans-rules.js";
 
-const WAIT = 650, MOST = 20;
-/** edits({ send(id, ops) -> answer, away(id, ops), get() -> the PC's data, put(data), changed(), failed(words), t, clock }) */
-export function edits({ send, away, get, put, changed, failed, t, today = () => new Date().toLocaleDateString("en-CA"), clock = { set: (f, ms) => setTimeout(f, ms), del: (x) => clearTimeout(x) } }) {
-  let shown = null, plan = "", ops = [], flying = null, timer = 0, state = "";
+const WAIT = 650, MOST = 20, AGAIN = 20e3, OLD = 600e3;
+/** edits({ send(id, ops) -> answer, away(id, ops), load() -> true when get() is what the PC has now, keep { get, set } on this device, get() -> the PC's data, put(data), changed(), failed(words, true when it goes out again by itself), t, clock }) */
+export function edits({ send, away, get, put, changed, failed, t, load = async () => false, keep = { get: () => null, set() {} }, today = () => new Date().toLocaleDateString("en-CA"), clock = { set: (f, ms) => setTimeout(f, ms), del: (x) => clearTimeout(x) } }) {
+  let shown = null, plan = "", ops = [], flying = null, timer = 0, state = "", unsure = 0, twice = false, asking = false, left = false, said = false, from = null; // unsure: so many of the first ones may be saved already
   const why = (e) => (e instanceof R.EditError ? t(e.key) : e?.message || String(e)), entry = (d, id) => (d?.plans || []).find((p) => p.id === id);
   function lay(data, id, list) { const e = entry(data, id); if (!e?.plan) throw new R.EditError("errGone", 409); const did = R.applyOps(e.plan, list, today()); e.derived = R.derive(e.plan, e.derived); return did; }
   const later = (ms) => { clock.del(timer); timer = clock.set(flush, ms); };
-  function lost(e) { shown = null; ops = []; flying = null; clock.del(timer); state = "bad"; failed(why(e)); changed(); }
+  function end(how) { shown = null; ops = []; flying = null; unsure = 0; twice = said = false; from = null; clock.del(timer); state = how; if (keep.get()) keep.set(null); }
+  function lost(e) { end("bad"); failed(why(e)); changed(); }
+  const store = () => keep.set({ plan, ops, sig: from ? from.sig : entry(get(), plan)?.sig, at: from?.at || Date.now() }); // sig: how the plan stood when he did it
+  function wait() { state = "waiting"; store(); clock.del(timer); timer = clock.set(again, AGAIN); }
   async function flush() {
-    clock.del(timer); if (!ops.length || flying) return; const id = plan, now = flying = ops.splice(0, MOST);
-    try { const r = await send(id, now); if (flying !== now) return; flying = null; if (r?.plans) put(r.plans);
-      if (ops.length) { shown = structuredClone(get()); lay(shown, id, ops); later(250); } else { shown = null; state = "good"; } changed();
-    } catch (e) { if (flying === now || !flying) lost(e); }
+    clock.del(timer); if (!ops.length || flying) return; if (unsure) return again(); const id = plan, now = flying = ops.splice(0, MOST);
+    try { const r = await send(id, now); if (flying !== now) return; flying = null; twice = said = false; if (r?.plans) put(r.plans);
+      if (ops.length) { shown = structuredClone(get()); lay(shown, id, ops); later(250); } else end("good"); changed();
+    } catch (e) {
+      if (flying !== now && !(e instanceof R.EditError)) return; const nobody = e?.code === "offline"; if (!nobody && !(twice && e?.status === 409)) { lost(e); return; }
+      ops = [...now, ...ops]; flying = null; unsure = now.length; if (!nobody) { twice = false; return again(); } // the first try was only slow and has arrived in the meantime
+      wait(); if (!said) { said = true; failed(why(e), true); } changed();
+    }
+  }
+  /** what may be saved already is laid on the PC's own copy, one by one: what does nothing there any more, or cannot be done a second time, has arrived */
+  async function again() {
+    clock.del(timer); if (!ops.length || flying || asking) return; asking = true; const fresh = await load(); asking = false; if (!ops.length || flying || left) return; if (!fresh) { wait(); return; }
+    const next = structuredClone(get()), rest = ops.slice(unsure), open = []; if (!entry(next, plan)?.plan) { lost(new R.EditError("errGone", 409)); return; }
+    if (from && entry(next, plan).sig !== from.sig && Date.now() - from.at > OLD) { end(""); changed(); return; } from = null; // long ago, and the plan went on since then: an old tick never comes back over a newer one
+    for (const op of ops.slice(0, unsure)) try { if (lay(next, plan, [op])) open.push(op); } catch { /* done before */ }
+    try { if (rest.length) lay(next, plan, rest); } catch (e) { lost(e); return; }
+    ops = [...open, ...rest]; unsure = 0; twice = true; if (!ops.length) { end("good"); changed(); return; } shown = next; state = "busy"; store(); changed(); await flush();
   }
   return {
-    data: () => shown || get(), busy: () => !!(shown || flying), state: () => (shown || flying ? "busy" : state), quiet() { state = ""; },
+    data: () => shown || get(), busy: () => !!(shown || flying), state: () => (state === "waiting" ? state : shown || flying ? "busy" : state), quiet() { state = ""; },
     /** one or more changes that belong together. false: not possible, and he was told why */
     do(id, ...list) {
       if (plan && plan !== id && (ops.length || flying)) { failed(t("oneAtATime")); return false; }
       const next = structuredClone(shown || get()); let did; try { did = lay(next, id, list); } catch (e) { failed(why(e)); return false; }
-      if (!did) return true; shown = next; plan = id; ops.push(...list); state = "busy"; later(WAIT); changed(); return true;
+      if (!did) return true; shown = next; plan = id; ops.push(...list); if (state === "waiting") wait(); else { state = "busy"; later(WAIT); } changed(); return true;
     },
-    /** the page goes away: what still waits is sent so that it survives */
-    leave() { clock.del(timer); while (ops.length) away(plan, ops.splice(0, MOST)); },
-    /** the same page comes back (the browser had kept it) and has heard the PC again: what went out on the way is not "being saved" any more */
-    back() { if (!shown || flying || ops.length) return; shown = null; state = ""; changed(); },
+    again,
+    /** the page goes away: what still waits is sent so that it survives; whether it arrived is looked at when he comes back, here or on a new page */
+    leave() { clock.del(timer); if (flying) { ops = [...flying, ...ops]; unsure = flying.length; flying = null; } if (!ops.length) return; store(); for (let i = unsure; i < ops.length; i += MOST) away(plan, ops.slice(i, i + MOST)); unsure = ops.length; left = true; },
+    /** the same page comes back (the browser had kept it) */
+    async back() { if (!left) return; left = false; await again(); },
+    /** a new page: is there something the last one could not see arrive? */
+    async wake() {
+      const was = keep.get(); if (!was || shown || flying || ops.length) return; if (!was.plan || !Array.isArray(was.ops) || !was.ops.length) { keep.set(null); return; }
+      plan = was.plan; ops = was.ops; unsure = ops.length; from = { sig: was.sig, at: was.at || 0 }; if (entry(get(), plan)?.plan) { shown = structuredClone(get()); for (const op of ops) try { lay(shown, plan, [op]); } catch { /* the PC has it already */ } } changed(); await again();
+    },
   };
 }
 

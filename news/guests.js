@@ -21,6 +21,7 @@ export function words(kind, { name = "", canRead = false, own = false, home = fa
     case "welcome": return [`Hi ${name}`, [`${OWNER} shares his news with you: the AI news he follows, whenever you like.`], [["enter", "Start reading", 1]], `Keep the link. A press on it always opens ${OWNER}'s news.`];
     case "ended": return ["This invite has ended", [`Ask ${OWNER} for a new link.`], [["retry", "Try again", 1], ["forget", "Forget this invite"]]];
     case "bad": return ["This link is not whole", [`Ask ${OWNER} to send it again, then open the whole link.`], [canRead ? ["open", "Open the news", 1] : own ? ["mine", "Open my news", 1] : ["paste", "Paste the link instead", 1]]];
+    case "dead": return ["This link does not open", ["Your news is as it was."], [["open", "Open the news", 1]]];
     case "left": return [`You left ${OWNER}'s news`, ["Open his link again to come back."], [["paste", "Paste his link", 1]]];
     case "owner": return ["This device opens your own news", [`This link is the invite of ${name}. Keep your own key, or switch this device to it. Switching forgets your key here.`], [["mine", "Keep my key", 1], ["switch", `Switch to the invite of ${name}`]]];
     case "paste": return ["Paste your invite", [home ? `The home screen keeps its own storage, so it needs ${OWNER}'s link once more. Copy the link, then press Paste.` : `Open the link ${OWNER} sent you, or copy it and press Paste.`], [["fromclip", "Paste", 1]]];
@@ -47,7 +48,7 @@ export function createGuests(ctx) {
     if (source.token() && !ctx.isGuest()) { show("owner", { name: arrived.name, invite: arrived }); return; } await accept(arrived);
   }
   async function accept(arrived) { // the news loads behind the welcome: Start reading opens at once, and a dead key says so
-    await source.becomeGuest(arrived); D.reset(); show("welcome", { name: arrived.name }); const mine = source.fetchNews(); load = mine;
+    if (!(await source.changeGuest(arrived))) { show("dead"); return; } D.reset(); show("welcome", { name: arrived.name }); const mine = source.fetchNews(); load = mine;
     mine.then((doc) => { if (kind !== "welcome" || load !== mine) return; const top = [...(doc?.news.feed || [])].slice(0, 3), box = el.querySelector(".first"); if (box) box.innerHTML = top.map((it) => `<p><b dir="auto">${esc(it.kind === "price" ? said(it) : view(it).title)}</b><small>${esc(sourceLabel(it))}</small></p>`).join(""); }, (e) => { if (load === mine && ENDED.includes(e.code)) show("ended"); });
   }
   async function leave() { await source.leaveGuest(); D.reset(); show("left"); }

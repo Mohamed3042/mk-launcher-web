@@ -1,5 +1,5 @@
 // What a typed word finds outside the room he is in. Pure: only the store's state goes in. Order: his things, programs, repos, films, plans.
-const plain = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+import { plain } from "./words.js";
 const spaced = (s) => String(s || "").replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"); // "SomeName" is found by "name"
 /** 0 = no; 1 = a word of the name begins with it */
 export function fits(name, q) {

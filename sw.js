@@ -2,7 +2,7 @@
 // Paths are relative to this file, so the same worker runs on the PC (/) and on GitHub Pages (/mk-launcher-web/).
 // It keeps only the public shell: never the API, never GitHub, never a request that carries a key.
 // FILES and STAMP are written by tools/shell.mjs (a test fails when they are old): another stamp = another version = a new worker.
-const STAMP = "91ab53769c";
+const STAMP = "52ff2021b0";
 const SHELLS = "mkl-shell-v25-", SHELL = SHELLS + STAMP;
 const SHOTS = "mkl-shots-v1", PAGES = "mkl-pages-v1";
 const OURS = ["mkl-shell-", "mkl-shots-", "mkl-pages-"]; // other apps on the same origin (MK Cinema on Pages) keep their caches

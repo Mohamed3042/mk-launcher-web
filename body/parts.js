@@ -1,6 +1,6 @@
 // The few things every room is made of: a word you press, a hold with a plain twin, the dense list, the words for nothing there.
 // No icons, boxes, cards or tabs. What is under the hand stretches, like the skin does.
-import { esc } from "./words.js";
+import { esc, plain } from "./words.js";
 
 /** a word that does something. do = data-do (the room listens with parts.on), href = a real link */
 export function word(text, { act = "", href = "", cls = "", data = {}, label = "", out = false, off = "" } = {}) {
@@ -42,7 +42,6 @@ export const says = (kind, text = "", more = "") => `<p class="says ${kind}" rol
 export function list(el, { open, more = null, moreWord = "More", empty = "", nothing = () => "Nothing like that.", score = null, label = "" }) {
   let all = [], shown = [], at = -1, text = "", foot = "";
   el.classList.add("rows"); el.setAttribute("role", "list"); if (label) el.setAttribute("aria-label", label);
-  const plain = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
   const fits = score || ((r, q) => { const n = plain(r.name), rest = plain(r.search || r.note); let s = 1; for (const w of plain(q).split(/\s+/).filter(Boolean)) { const k = n.startsWith(w) ? 1 : n.split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w)) ? 0.9 : n.includes(w) ? 0.7 : rest.split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w)) ? 0.45 : 0; s = Math.min(s, k); } return s; });
   const row = (r, i) => { const main = `<span class="row-name" dir="${r.dir || "auto"}">${esc(r.name)}</span>${r.note ? `<span class="row-note" dir="auto">${esc(r.note)}</span>` : ""}`;
     return `<div class="row${r.quiet ? " quiet" : ""}${r.need ? " need" : ""}" role="listitem" data-i="${i}">${r.href ? `<a class="row-main" data-id="${esc(r.id)}" href="${esc(r.href)}"${r.out ? ` target="_blank" rel="noopener"` : ""}>${main}</a>` : `<button type="button" class="row-main" data-id="${esc(r.id)}">${main}</button>`}<span class="row-end">${r.ends ? r.ends.map((x) => `<span>${esc(x)}</span>`).join("") : esc(r.end || "")}</span>${more && r.more !== false ? `<button type="button" class="row-more" tabindex="-1" aria-label="${esc(r.moreWord || moreWord)}: ${esc(r.name)}${r.note && all.some((x) => x !== r && x.name === r.name) ? `, ${esc(r.note)}` : ""}">${esc(r.moreWord || moreWord)}</button>` : ""}</div>`; };

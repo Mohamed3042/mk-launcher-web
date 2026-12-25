@@ -41,3 +41,5 @@ const SHORT = { mk: "MK", os: "OS", ai: "AI", ui: "UI", pc: "PC", api: "API" };
 /** "some-repo-name" as words */
 export const repoWords = (name) => String(name).split(/[-_\s]+/).filter(Boolean).map((w) => SHORT[w.toLowerCase()] || w[0].toUpperCase() + w.slice(1)).join(" ");
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/** a text as it is searched: small letters, no marks, and Arabic the way it is typed (احمد finds أحمد, موسسه finds مؤسسة, على finds علي) */
+export const plain = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/[\p{M}\u0640]/gu, "").replace(/\u0649/g, "\u064a").replace(/\u0629/g, "\u0647");

@@ -8,14 +8,16 @@ export const ENDED = ["token", "access"]; // GitHub no longer takes a guest's ke
 export const isGuest = () => source.isGuest();
 const KEEP = { gone: 3000, told: 400 };
 
-/** changed(what) = something came: "feed" | "charts" | "status" | "saved" | "repos" | "reels" | "all"; ended() = the guest's key is dead */
-export function createData({ changed = () => {}, ended = () => {}, storage = globalThis.localStorage } = {}) {
+/** changed(what) = something came: "feed" | "charts" | "status" | "saved" | "repos" | "reels" | "all"; ended() = the guest's key is dead; closed() = the backup's key is, and what was here went with it */
+export function createData({ changed = () => {}, ended = () => {}, closed = () => {}, storage = globalThis.localStorage } = {}) {
   const get = (k, d) => { try { const v = storage.getItem(`mkn.${k}`); return v == null ? d : JSON.parse(v); } catch { return d; } }, put = (k, v) => { try { storage.setItem(`mkn.${k}`, JSON.stringify(v)); } catch { /* private or full */ } };
   const S = { items: [], byId: new Map(), charts: null, status: null, saved: [], looked: false, repos: {}, reels: null, invites: null, offline: false, feedAt: 0, error: "", checking: false, asked: false, gone: new Set(), told: new Set(), ten: null };
 
+  let looked = null; // the backup's key is tried once per visit, as in the launcher: without that a lost phone would go on showing the news
+  const look = () => (looked ||= source.fetchSnapshot().catch(async (e) => { if (e.code === "token") { closed(); throw e; } if (!(await source.cachedSnapshot())) { looked = null; throw e; } }));
   async function api(path, opts = {}) {
     if (isGuest()) { try { return await source.guestApi(path, opts); } catch (e) { if (ENDED.includes(e.code)) ended(); throw Object.assign(new Error(e.message), { code: e.code, offline: ["offline", "github-unreachable", "no-snapshot"].includes(e.code) }); } }
-    if (source.BACKUP) { if (!source.token()) throw Object.assign(new Error("Connect the backup first."), { offline: true }); if (!(await source.cachedSnapshot())) await source.fetchSnapshot(); return source.backupApi(path, opts); }
+    if (source.BACKUP) { if (!source.token()) throw Object.assign(new Error("Connect the backup first."), { offline: true }); await look(); return source.backupApi(path, opts); }
     let r; try { r = await fetch(path, { ...opts, headers: { "X-MKL": "1", ...(opts.body ? { "Content-Type": "application/json" } : {}) } }); } catch { throw Object.assign(new Error("Your PC is not answering."), { offline: true }); }
     let data = null; try { data = await r.json(); } catch { /* an empty answer */ } if (!r.ok) throw new Error(data?.error || `${r.status} ${r.statusText}`); return data;
   }

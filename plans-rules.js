@@ -83,7 +83,7 @@ const EN = {
   markDone: "Mark done", markOpen: "Mark not done", removeReq: "Remove requirement", removeIt: "Remove", deleteIt: "Delete", openIt: "Open",
   removeQ: "Remove requirement?", removeWhat: "This will remove “{what}” from {from}.", removePart: "GitHub keeps the old version.",
   completed: "{a} / {b} completed", allDone: "All requirements done", doneWord: "Done", stepsOf: "{a} of {b} steps",
-  saving: "Saving…", saved: "Saved", notSaved: "Not saved", couldntSave: "Couldn't save: {why}", oneAtATime: "The last change is still saving.",
+  saving: "Saving…", saved: "Saved", notSaved: "Not saved", couldntSave: "Couldn't save: {why}", savesLater: "Not saved yet: {why} It stays here and goes out again by itself.", oneAtATime: "The last change is still saving.",
   noReqs: "No requirements yet.", noReqsHint: "Add what has to be true for this to be done.", noPartsHint: "Add the first part of this area.",
   seeItsMap: "See its map", backTo: "Back to {name}", moreFor: "More for {what}", tickIt: "{what}: mark done", untickIt: "{what}: mark not done",
   readOnly: "This plan can't be changed right now.", nothingNoted: "Nothing is noted for this yet.", inThisArea: "In this area",
@@ -146,7 +146,7 @@ const AR = {
   markDone: "علّمه منجزاً", markOpen: "علّمه غير منجز", removeReq: "احذف المتطلب", removeIt: "احذف", deleteIt: "حذف", openIt: "افتح",
   removeQ: "حذف المتطلب؟", removeWhat: "سيُحذف «{what}» من {from}.", removePart: "يحتفظ GitHub بالنسخة القديمة.",
   completed: "{a} / {b} منجزة", allDone: "كل المتطلبات منجزة", doneWord: "تم", stepsOf: "الخطوات: {a} من {b}",
-  saving: "جارٍ الحفظ…", saved: "حُفظ", notSaved: "لم يُحفظ", couldntSave: "تعذّر الحفظ: {why}", oneAtATime: "آخر تغيير ما زال يُحفظ.",
+  saving: "جارٍ الحفظ…", saved: "حُفظ", notSaved: "لم يُحفظ", couldntSave: "تعذّر الحفظ: {why}", savesLater: "لم يُحفظ بعد: {why} يبقى هنا ويُرسل مجدداً تلقائياً.", oneAtATime: "آخر تغيير ما زال يُحفظ.",
   noReqs: "لا متطلبات بعد.", noReqsHint: "أضف ما يجب أن يتحقق ليكتمل هذا.", noPartsHint: "أضف أول جزء في هذه المنطقة.",
   seeItsMap: "اعرض خريطته", backTo: "رجوع إلى {name}", moreFor: "خيارات «{what}»", tickIt: "{what}: علّمه منجزاً", untickIt: "{what}: علّمه غير منجز",
   readOnly: "لا يمكن تعديل الخطة الآن.", nothingNoted: "لا ملاحظات لهذا بعد.", inThisArea: "في هذه المنطقة",
@@ -483,6 +483,7 @@ function settle(part) {
     part.status = part.was || fallback(part);
     delete part.was;
   }
+  if (!steps.every((s) => s.done)) for (const s of steps) delete s._ticked; // open again: what the tick on the whole part had done counts no more
 }
 function reopen(part) {
   part.status = part.was || fallback(part);
@@ -548,6 +549,7 @@ function applyOne(plan, op, today) {
       return true;
     case "step-add": {
       const to = wanted(op.to, LIMITS.step, "errStepLong");
+      if (steps.some((s) => s.text === to)) return false; // sent again because the answer got lost
       if (steps.length >= LIMITS.steps) throw new EditError("errSteps");
       steps.push({ text: to, done: false });
       settle(part);
@@ -557,13 +559,13 @@ function applyOne(plan, op, today) {
       const all = steps.length > 0 && steps.every((s) => s.done);
       if (op.done) {
         if (part.status === "live" && (all || !steps.length)) return false;
-        steps.forEach((s) => { s.done = true; });
+        steps.forEach((s) => { if (!s.done) s.done = s._ticked = true; }); // not done by him one by one: a tick by mistake can go back
         if (steps.length) settle(part);
         else { part.was = part.status; part.status = "live"; }
         return true;
       }
       if (part.status !== "live" && !all) return false;
-      if (all) steps[steps.length - 1].done = false;
+      if (all) { const mine = steps.filter((s) => s._ticked); for (const s of mine.length ? mine : steps.slice(-1)) s.done = false; for (const s of steps) delete s._ticked; }
       if (part.status === "live") reopen(part);
       return true;
     }

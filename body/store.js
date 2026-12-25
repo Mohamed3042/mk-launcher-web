@@ -35,7 +35,7 @@ export function createStore({ api, backup = false, device = deviceCopy(), visibl
     shots: { latest: {}, changes: [], state: {} }, github: null, pc: null, health: null, plans: null, cinema: null, settings: null,
     backup, online: null, savedAt: 0, snapAt: 0, back: false }; // online: null = nobody has answered yet; back: the backup sees the PC again
   const all = { ...sources }, had = new Map(), wanted = new Map(), listeners = new Set();
-  let news = new Set(), due = null;
+  let news = new Set(), due = null, hung = 0; // hung: status questions in a row that nobody answered at all (a PC that sleeps refuses nothing)
   const meta = (n) => { if (!had.has(n)) had.set(n, { at: 0, tried: 0, wait: 0, late: false, look: "", job: null, known: false, error: null, turn: 0, done: 0, least: 0, held: 0, stop: null }); return had.get(n); };
   const look = (def, v, raw) => (def.look ? def.look(v, raw) : JSON.stringify(v)), words = (e) => e && `${e.code} ${e.message}`;
 
@@ -64,7 +64,7 @@ export function createStore({ api, backup = false, device = deviceCopy(), visibl
     m.tried = clock.now(); if (!backup) clock.set(() => { if (m.job && m.turn === turn && !m.late) { m.late = true; tell("late"); } }, LATE);
     return (m.job = (async () => {
       try {
-        const raw = def.paths ? await Promise.all(def.paths.map(ask)) : await ask(def.path + query); if (old()) return false;
+        const raw = def.paths ? await Promise.all(def.paths.map(ask)) : await ask(def.path + query); hung = 0; if (old()) return false;
         const v = def.pick ? def.pick(raw, s) : raw; m.done = turn;
         m.at = clock.now(); if (m.error) { m.error = null; tell(name); } // it is well again: that is news too
         if (!backup) { if (s.online !== true && (name === "status" || s.online === false)) { s.online = true; tell("online"); } if (name === "status") { s.savedAt = m.at; device.set("savedAt", m.at); } }
@@ -72,7 +72,7 @@ export function createStore({ api, backup = false, device = deviceCopy(), visibl
         m.wait = def.again?.(raw) || 0; // the shared clock below asks again
         return true;
       } catch (e) {
-        if (old()) return false; const other = words(m.error) !== words(e); m.error = e;
+        if (e.code === "refused") hung = 0; if (old()) return false; const other = words(m.error) !== words(e); m.error = e;
         if (!backup && e.code === "offline" && s.online !== false) { s.online = false; tell("online"); }
         if (!m.known || other) tell(name); // a room that waits for it must be able to say so, and the sentence at the upper edge too
         return false;
@@ -88,7 +88,7 @@ export function createStore({ api, backup = false, device = deviceCopy(), visibl
     clock.clear(due); due = null; if (!visible()) return;
     let next = Infinity;
     for (const [n, k] of wanted) { const p = k > 0 && pace(n), m = meta(n); if (p && !(backup && all[n].live)) next = Math.min(next, m.tried + (m.job ? Math.max(p, HANGS) : p) - clock.now()); }
-    if (next < Infinity && !backup) due = clock.set(() => { for (const [n, k] of wanted) { const m = meta(n), p = k > 0 && pace(n); if (p && clock.now() - m.tried >= (m.job ? Math.max(p, HANGS) : p) - 50) { if (m.job) m.stop(); load(n); } } plan(); }, Math.max(50, next));
+    if (next < Infinity && !backup) due = clock.set(() => { for (const [n, k] of wanted) { const m = meta(n), p = k > 0 && pace(n); if (p && clock.now() - m.tried >= (m.job ? Math.max(p, HANGS) : p) - 50) { if (m.job) { m.stop(); if (n === "status" && ++hung > 1 && s.online !== false) { s.online = false; tell("online"); } } load(n); } } plan(); }, Math.max(50, next));
   }
   /** a room needs these while it is open: the device's copy at once, a fresh one behind it, again and again while he looks. Returns the end of it. */
   function need(...names) {

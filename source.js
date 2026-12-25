@@ -13,7 +13,7 @@ export const MODE = R.chooseMode(meta("mkl-mode"));
 // a browser that keeps nothing (site data blocked) throws at the word localStorage itself: then it lasts for this visit, in memory
 try { globalThis.localStorage; } catch { const m = new Map(); Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); }, key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } } }); }
 export const BACKUP = MODE === "backup";
-export const { REASON, NeedsPc, needsPc, bannerText, whenWords, clock, asOf, BACKUP_URL } = R;
+export const { REASON, NeedsPc, needsPc, bannerText, keyEnded, whenWords, clock, asOf, BACKUP_URL } = R;
 const REPO = meta("mkl-snapshot") || `Mohamed3042/${R.SNAPSHOT_REPO}`;
 export const OWNER = REPO.split("/")[0]; // his GitHub login, in the case GitHub shows it
 export const REPO_NAME = REPO.split("/").pop();
@@ -93,8 +93,10 @@ export async function cachedSnapshot() {
   return B.snap;
 }
 // Fresh from GitHub when it changed (ETag), else the copy on this device.
+// A key that ended (he deleted it because the phone is lost, or its days are over) takes the copy with it; asked twice, so one odd answer erases nothing.
 export async function fetchSnapshot() {
-  const res = await gh("snapshot.json", { etag: B.snap || (await cachedSnapshot()) ? ls.get(K.etag) : null });
+  const ask = async () => gh("snapshot.json", { etag: B.snap || (await cachedSnapshot()) ? ls.get(K.etag) : null });
+  const res = await ask().catch((e) => { if (e.code !== "token") throw e; return ask().catch(async (again) => { if (again.code === "token") await forget(); throw again; }); });
   if (!res) return B.snap;
   let data;
   try { data = R.validateSnapshot(await res.json()); } catch { throw new SourceError("invalid"); }
@@ -205,6 +207,11 @@ export async function becomeGuest({ name, token: key }) {
   G.guest = { name, left: false };
   ls.set(I.TOKEN_KEY, G.token);
   I.writeGuest(storage(), G.guest);
+}
+/** An invite on a device that already reads as a guest: it takes over only when its key opens the news. false = nothing was changed */
+export async function changeGuest(next) {
+  if (isGuest() && guestToken() !== R.cleanToken(next.token)) { try { await gh("news.json", { repo: NEWS, tok: next.token }); } catch { return false; } }
+  await becomeGuest(next); return true;
 }
 export async function leaveGuest() {
   const name = guest()?.name || "Guest";

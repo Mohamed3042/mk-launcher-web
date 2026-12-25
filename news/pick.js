@@ -1,5 +1,6 @@
 // What the news decides without a page: how a headline is said in letters, which ten matter, what a topic or a word finds, which prices moved.
 // Pure functions over the feed (story.js says what one story means). Tested in tests/web/news-pick.test.mjs.
+import { plain, ago, count } from "../body/words.js";
 import { TOPICS, TOPIC, PROVIDER, metaExtra, view, cleanModel, incidentOpen, money, toMs, byNewest, flagshipPrices } from "./story.js";
 
 export const MOST = 10;
@@ -48,8 +49,6 @@ export function tenOf(items, { gone = new Set(), now = Date.now(), most = MOST }
     if (strict && (hours(it, now) > 24 * 8 || out.filter((o) => o.kind === it.kind).length >= (cap[it.kind] ?? 2))) continue; out.push(it); had.push(w); }
   return out.sort((a, b) => worth(b) - worth(a)); // what filled a gap still stands in its own rank
 }
-
-const plain = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /** every story of a topic that holds every word */
 export function searched(items, { topic = "", query = "" } = {}) {
   const t = TOPIC[topic], words = plain(query).split(/\s+/).filter(Boolean); let list = t ? items.filter(t.test) : items;
@@ -77,4 +76,10 @@ export function edition(prev, items, { gone = new Set(), now = Date.now(), long 
   if (!kept.length) return { at: now, ids: tenOf(items, { gone, now }).map((i) => i.id), seen: now };
   const fresh = tenOf(items, { gone, now }).filter((i) => !kept.includes(i.id) && born(i) > (prev.seen || prev.at)); if (!fresh.length) return prev; // the same object of facts: nothing to write
   return { at: prev.at, ids: [...fresh.map((i) => i.id), ...kept].slice(0, MOST + 5), seen: now };
+}
+/** what the last look brought: "12 sources, looked 5 min ago.", or that nobody answered and how old the news is */
+export function lookedWords(last, now = Date.now()) {
+  if (!last?.at) return ""; const n = Object.keys(last.counts || {}).length;
+  if (last.of && last.failed === last.of) return `No source answered ${ago(last.at, now)}.${last.good_at ? ` The news is from ${ago(last.good_at, now)}.` : ""}`;
+  return `${n ? `${count(n, "source")}, looked` : "Looked"} ${ago(last.at, now)}.`;
 }
