@@ -2,7 +2,7 @@
 import { clock, end, plain } from "../body/words.js";
 export { clock };
 
-export const KINDS = [["", "Everything"], ["film", "Films"], ["app", "Apps"], ["game", "Games"], ["site", "Sites"], ["tool", "Tools"], ["out", "Taken out"]];
+export const KINDS = [["", "All"], ["film", "Films"], ["app", "Apps"], ["game", "Games"], ["site", "Sites"], ["tool", "Tools"], ["out", "Taken out"]];
 const ONE = { film: "Film", app: "App", game: "Game", site: "Site", tool: "Tool", idea: "Idea" };
 export const kindOf = (w) => ONE[w.kind] || "";
 
@@ -50,7 +50,7 @@ export function stripOf(d, { gone = 0 } = {}) {
   if (j.running) return { state: "runs", text: `${STEPS[j.step] || "Working"}…`, can: [] };
   if (j.ended && j.started !== gone) {
     if (j.ok && !n) {
-      const text = practice ? "It went to the practice page. Visitors see no change." : unread ? "Sent. Visitors see it only after the first set-up." : `Live since ${clock(j.live_at || j.ended)}`, waits = j.kept && d.undo;
+      const page = (p) => ({ ink: "Tar", windows: "Windows", inside: "Inside", press: "Press", world: "World" })[p] || p, late = (j.later || []).map(page), text = j.wish ? "Wish kept." : practice ? "It went to the practice page. Visitors see no change." : unread ? "Sent. Visitors see it only after the first set-up." : `Live since ${clock(j.live_at || j.ended)}${late.length ? ` ${late.join(" and ")} follow${late.length > 1 ? "" : "s"} later.` : ""}`, waits = j.kept && d.undo;
       return { state: waits ? "kept" : practice || !unread ? "live" : "sent", text: waits ? `${end(text)} What you had not sent waits.` : text, can: [...(waits ? ["undo"] : []), ...(practice || unread ? [] : ["see"]), "seen"] };
     }
     if (j.ok === false) return { state: j.changed ? "moved" : "failed", text: `${j.error || "It did not go out."}${j.changed && n ? ` Now: ${end(d.words)}` : ""}`, can: n ? ["publish", "throw", "seen"] : ["seen"] };
