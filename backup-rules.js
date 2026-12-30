@@ -2,6 +2,8 @@
 // snapshot is in plain words, and how each launcher API call is answered from the snapshot. Guests (MK News
 // opened from an invite link) get the same answers from news.json, the news-only repo.
 // Tested with node --test (tests/web/backup.test.mjs).
+import { clock } from "./body/words.js";
+export { clock };
 
 export const SNAPSHOT_REPO = "mk-launcher-snapshot";
 export const NEWS_REPO = "mk-news-snapshot";
@@ -69,7 +71,7 @@ export function needsPc(app) {
   try { return isPcHost(new URL(app.url).hostname); } catch { return true; }
 }
 
-// "17:48 (2 hours ago)", "yesterday at 17:48 (19 hours ago)", "on Tue 21 Oct at 17:48 (3 days ago)"
+// "at 5:48 p.m. (2 hours ago)", "yesterday at 5:48 p.m. (19 hours ago)", "on Tue 21 Oct at 5:48 p.m. (3 days ago)"
 export function agoWords(ms, now = Date.now()) {
   const s = Math.max(0, (now - ms) / 1000);
   const n = (v, w) => `${v} ${w}${v === 1 ? "" : "s"} ago`;
@@ -77,10 +79,6 @@ export function agoWords(ms, now = Date.now()) {
   if (s < 3600) return n(Math.floor(s / 60), "minute");
   if (s < 86400) return n(Math.floor(s / 3600), "hour");
   return n(Math.floor(s / 86400), "day");
-}
-export function clock(ms) {
-  const d = new Date(ms);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 export function whenWords(at, now = Date.now()) {
@@ -90,7 +88,7 @@ export function whenWords(at, now = Date.now()) {
     : `on ${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} at`;
   return `${day} ${clock(ms)} (${agoWords(ms, now)})`;
 }
-// The one quiet line on the Waiting and Plans pages: "As of 17:48 (2 hours ago)", "As of yesterday 17:48 (19 hours ago)".
+// The one quiet line on the Waiting and Plans pages: "As of 5:48 p.m. (2 hours ago)", "As of yesterday 5:48 p.m. (19 hours ago)".
 export function asOf(at, now = Date.now(), lang = "en") {
   if (!Number.isFinite(at) || at <= 0) return "";
   const ms = at < 2e10 ? at * 1000 : at;
@@ -98,7 +96,7 @@ export function asOf(at, now = Date.now(), lang = "en") {
   const ar = lang === "ar";
   const day = sameDay(d, today) ? "" : sameDay(d, yest) ? (ar ? "أمس " : "yesterday ")
     : `${d.toLocaleDateString(ar ? "ar-EG-u-nu-latn" : "en-GB", { weekday: "short", day: "numeric", month: "short" })} `;
-  return ar ? `آخر تحديث ${day}${clock(ms)}` : `As of ${day}${clock(ms)} (${agoWords(ms, now)})`;
+  return ar ? `آخر تحديث ${day}${clock(ms, lang)}` : `As of ${day}${clock(ms)} (${agoWords(ms, now)})`;
 }
 export function bannerText(at, now = Date.now(), ended = false) {
   return `${ended ? "The key can no longer see the backup. " : ""}Your PC made this copy ${whenWords(at, now)}.`;

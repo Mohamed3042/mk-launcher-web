@@ -75,6 +75,12 @@ export function createAct({ store, ask, say, host, backup = source.BACKUP, phone
     async picture(id) { if (twice(`picture ${id}`)) return false; const r = await tried(() => post("/api/shots/snap", id ? { id } : { all: true }), id ? "Taking a new picture." : (x) => `Taking pictures of ${x.queued.length}.`); if (r) store.soon("shots", 20e3, 60e3); return r; },
     async program(id) { if (twice(`program ${id}`)) return false; if (!backup) store.device.set("pcOpened", [id, ...store.device.get("pcOpened", []).filter((x) => x !== id)].slice(0, 24)); return tried(() => post("/api/pc/open", { id }), s.client.pc ? "Opening." : "Opening on your PC."); },
     file: (root, path) => tried(() => post("/api/files/open", { root, path }), "Opening on your PC."),
+    /** a file of his goes to the PC as it is. progress(0..1). Throws a sentence like ask does */
+    upload: (path, file, progress = () => {}) => new Promise((done, no) => {
+      const x = new XMLHttpRequest(), fail = (text, code) => no(Object.assign(new Error(text), { code })); x.open("POST", path); x.setRequestHeader("X-MKL", "1"); x.setRequestHeader("X-Name", encodeURIComponent(file.name || ""));
+      x.upload.onprogress = (e) => { if (e.lengthComputable) progress(e.loaded / e.total); }; x.onerror = () => fail("The file did not reach your PC. Try again.", "offline");
+      x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch { /* no body */ } if (x.status === 200 && d) done(d); else fail(d?.error ? sentence(d.error) : `That didn't work (${x.status}).`, "refused"); }; x.send(file);
+    }),
     async repos() { const r = await tried(() => post("/api/github/refresh"), "Asking GitHub."); if (r) store.soon("github", 9e3, 20e3); return r; },
     async copy(text, done = "Copied.") { try { await navigator.clipboard.writeText(text); say(done); return true; } catch { say(text); return false; } },
     /** call it when the states changed: opens what he woke, if he is still waiting for it */

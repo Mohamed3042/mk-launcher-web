@@ -2,6 +2,7 @@
 // bars, a part's own steps, a layer's summary, plan search and the links the page makes. The plan data and its English
 // words come from the server (core/plans.py); the defaults below only cover a copy cached before the words were sent.
 // Tested with node --test (tests/web/plans.test.mjs).
+import { clock, end } from "./body/words.js";
 
 export const WORDS = {
   status: { live: "Live", built: "Built, waiting", "not-built": "Not built", "needs-you": "Needs you", conflict: "Conflict" },
@@ -75,7 +76,7 @@ const EN = {
   brokenHead: "This plan has a problem", brokenText: "{file} can't show until it's fixed{n}:", brokenN: " ({n} problems)", openOnGithub: "Open the file",
   sync_local_bad: "This Mac's plans folder can't be read", sync_local: "From this Mac's copy · changed {ago}", sync_off: "Plans sync is off on your PC",
   sync_offline_at: "GitHub can't be reached · synced {ago}", sync_offline: "GitHub can't be reached yet", sync_error_at: "Sync failed · showing the copy from {ago}",
-  sync_error: "Plans couldn't sync from GitHub", sync_wait: "Syncing from GitHub…", sync_ok: "Synced from GitHub · {ago}", sync_last: "Last synced at {clock}.",
+  sync_error: "Plans couldn't sync from GitHub", sync_wait: "Syncing from GitHub…", sync_ok: "Synced from GitHub · {ago}", sync_last: "Last synced at {clock}",
   sync_head: "GitHub {head} · checked {ago}", sync_folder: "Folder: {folder}", sync_short_ok: "Synced {ago}", sync_short_local: "This Mac · {ago}",
   justNow: "just now", minAgo: "{n} min ago", hAgo: "{n} h ago", dAgo: "{n} d ago", never: "never", syncingToast: "Syncing from GitHub…", readingToast: "Reading this Mac's plans folder",
   req_tab: "Requirements", notes_tab: "Notes", files_tab: "Files", reqBtn: "Requirements", reqLabel: "Requirements of {what}",
@@ -138,7 +139,7 @@ const AR = {
   brokenHead: "في هذه الخطة مشكلة", brokenText: "لا يمكن عرض {file} حتى يُصلَح{n}:", brokenN: " (المشاكل: {n})", openOnGithub: "افتح الملف",
   sync_local_bad: "تعذّرت قراءة مجلد الخطط على هذا الماك", sync_local: "من نسخة هذا الماك · تغيّرت {ago}", sync_off: "تزامن الخطط متوقف على حاسوبك",
   sync_offline_at: "تعذّر الوصول إلى GitHub · آخر تزامن {ago}", sync_offline: "تعذّر الوصول إلى GitHub بعد", sync_error_at: "فشل التزامن · النسخة المعروضة من {ago}",
-  sync_error: "تعذّر تزامن الخطط مع GitHub", sync_wait: "جارٍ التزامن مع GitHub…", sync_ok: "متزامنة مع GitHub · {ago}", sync_last: "آخر تزامن الساعة {clock}.",
+  sync_error: "تعذّر تزامن الخطط مع GitHub", sync_wait: "جارٍ التزامن مع GitHub…", sync_ok: "متزامنة مع GitHub · {ago}", sync_last: "آخر تزامن الساعة {clock}",
   sync_head: "GitHub {head} · فُحصت {ago}", sync_folder: "المجلد: {folder}", sync_short_ok: "متزامنة {ago}", sync_short_local: "هذا الماك · {ago}",
   justNow: "الآن", minAgo: "قبل {n}", hAgo: "قبل {n}", dAgo: "قبل {n}", never: "أبداً", syncingToast: "جارٍ التزامن مع GitHub…", readingToast: "جارٍ قراءة مجلد الخطط على هذا الماك",
   req_tab: "المتطلبات", notes_tab: "ملاحظات", files_tab: "الملفات", reqBtn: "المتطلبات", reqLabel: "متطلبات {what}",
@@ -189,15 +190,11 @@ export function since(t, now = Date.now(), lang = "en") {
   const d = new Date(ms);
   return `${d.getDate()} ${month(d.getMonth(), lang)}`;
 }
-export function clock(t) {
-  const d = new Date(t < 2e10 ? t * 1000 : t);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-// "at 10:24" today, else "on 27 Oct, 10:24": when the cached copy was synced.
+// "at 10:24 a.m." today, else "on 27 Oct, 10:24 a.m.": when the cached copy was synced.
 export function stamp(t, now = Date.now(), lang = "en") {
   const d = new Date(t < 2e10 ? t * 1000 : t), today = new Date(now);
   const same = d.toDateString() === today.toDateString();
-  if (lang === "ar") return same ? `الساعة ${clock(t)}` : `${d.getDate()} ${month(d.getMonth(), lang)}، ${clock(t)}`;
+  if (lang === "ar") return same ? `الساعة ${clock(t, lang)}` : `${d.getDate()} ${month(d.getMonth(), lang)}، ${clock(t, lang)}`;
   return same ? `at ${clock(t)}` : `on ${d.getDate()} ${month(d.getMonth(), lang)}, ${clock(t)}`;
 }
 
@@ -212,7 +209,7 @@ export function syncLine(sync, entry, now = Date.now(), lang = "en") {
   if (s.source === "off" || s.state === "off") return { text: t("sync_off"), tone: "off", title: s.detail || "" };
   const at = s.synced_at;
   if (s.state === "offline") {
-    return at ? { text: t("sync_offline_at", { ago: ago(at) }), tone: "warn", title: `${t("sync_last", { clock: clock(at) })} ${s.detail || ""}`.trim() }
+    return at ? { text: t("sync_offline_at", { ago: ago(at) }), tone: "warn", title: `${end(t("sync_last", { clock: clock(at, lang) }))} ${s.detail || ""}`.trim() }
       : { text: t("sync_offline"), tone: "warn", title: s.detail || "" };
   }
   if (s.state === "error") {

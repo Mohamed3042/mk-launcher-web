@@ -2,7 +2,7 @@
 // Paths are relative to this file, so the same worker runs on the PC (/) and on GitHub Pages (/mk-launcher-web/).
 // It keeps only the public shell: never the API, never GitHub, never a request that carries a key.
 // FILES and STAMP are written by tools/shell.mjs (a test fails when they are old): another stamp = another version = a new worker.
-const STAMP = "81fd1f60de";
+const STAMP = "fbb245449c";
 const SHELLS = "mkl-shell-v25-", SHELL = SHELLS + STAMP;
 const SHOTS = "mkl-shots-v1", PAGES = "mkl-pages-v1";
 const OURS = ["mkl-shell-", "mkl-shots-", "mkl-pages-"]; // other apps on the same origin (MK Cinema on Pages) keep their caches
@@ -26,8 +26,8 @@ const FILES = [
   "./news/pages.js", "./news/pick.js", "./news/prices.js", "./news/reels-prefs.js", "./news/reels.js", "./news/settings.js", "./news/story.js", "./news/ten.js",
   "./news/where.js", "./plans-rules.js", "./public-site.js", "./rooms/changed-rules.js", "./rooms/changed.js", "./rooms/connect.js", "./rooms/films-rules.js",
   "./rooms/films.js", "./rooms/home.js", "./rooms/pc-rules.js", "./rooms/pc.js", "./rooms/plans-edits.js", "./rooms/plans-page.js", "./rooms/plans.js",
-  "./rooms/repos-rules.js", "./rooms/repos.js", "./rooms/settings-rules.js", "./rooms/settings.js", "./rooms/thing.js", "./scenes-rules.js", "./sheets-rules.js",
-  "./source.js", "./waiting/index.html",
+  "./rooms/portfolio-rules.js", "./rooms/portfolio.js", "./rooms/repos-rules.js", "./rooms/repos.js", "./rooms/settings-rules.js", "./rooms/settings.js",
+  "./rooms/thing.js", "./scenes-rules.js", "./sheets-rules.js", "./source.js", "./waiting/index.html",
 ];
 const ROOT = new URL("./", self.location).pathname;
 

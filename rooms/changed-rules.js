@@ -1,5 +1,5 @@
 // The rules of the room Changed, without the page: what one stitch is, what is said about it, where he stood last time, the numbers, two moments of one app.
-import { ms, dayKey, dayName, clock, count, repoWords, plain, DAY } from "../body/words.js";
+import { ms, dayKey, dayName, clock, end, count, repoWords, plain, DAY } from "../body/words.js";
 import { appOfRepo, repoOfApp, lineOf, reasonOf } from "../body/store.js";
 import { unsaid } from "./repos-rules.js";
 import { isWork } from "../changes-rules.js";
@@ -37,9 +37,9 @@ export function leaving(all, seen, passed = {}) {
   if (!all.length) return { seen, passed }; const top = Math.max(seen, ...all.map((x) => x.t)), left = all.filter((x) => isNew(x, seen, passed)); if (!seen || !left.length) return { seen: top, passed: {} };
   const first = Math.min(...left.map((x) => x.t)), upTo = Math.max(seen, ...all.filter((x) => x.t < first).map((x) => x.t)); return { seen: upTo, passed: Object.fromEntries(all.filter((x) => x.t > upTo && passed[x.id]).map((x) => [x.id, passed[x.id]])) };
 }
-export const sinceLine = (n, seen, now = Date.now()) => (!seen ? "" : n ? `${n} new since ${dayKey(seen) === dayKey(now) ? clock(seen) : dayName(dayKey(seen), now).replace("Yesterday", "yesterday")}.` : "Nothing new since you were last here.");
+export const sinceLine = (n, seen, now = Date.now()) => (!seen ? "" : n ? end(`${n} new since ${dayKey(seen) === dayKey(now) ? clock(seen) : dayName(dayKey(seen), now).replace("Yesterday", "yesterday")}`) : "Nothing new since you were last here.");
 /** "" or why the list may be old */
-export const ageLine = (gh, now = Date.now()) => (isStale(gh, now) && gh.fetched ? `As of ${dayKey(ms(gh.fetched)) === dayKey(now) ? "" : `${dayName(dayKey(ms(gh.fetched)), now)}, `}${clock(ms(gh.fetched))}.` : "");
+export const ageLine = (gh, now = Date.now()) => (isStale(gh, now) && gh.fetched ? end(`As of ${dayKey(ms(gh.fetched)) === dayKey(now) ? "" : `${dayName(dayKey(ms(gh.fetched)), now)}, `}${clock(ms(gh.fetched))}`) : "");
 /** the days on the seam: where each one begins */
 export const daysOn = (list) => list.reduce((out, x, i) => (i && list[i - 1].day === x.day ? out : [...out, { i, day: x.day }]), []);
 /** as a list: one row for every line and every picture, the newest first, by day */

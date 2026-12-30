@@ -1,5 +1,5 @@
 // What the repos room decides without a page, so Node can test it.
-import { ms, dayKey, ago, clock, count, plain } from "../body/words.js";
+import { ms, dayKey, ago, clock, end, count, plain } from "../body/words.js";
 import { isStale, layersOf } from "../scenes-rules.js";
 import { pagesOf } from "../sheets-rules.js";
 
@@ -34,7 +34,7 @@ export const today = (repos, now = Date.now()) => (repos || []).filter((r) => da
 /** one sentence about the whole list; how old it is only when that matters */
 export function stateLine(gh, now = Date.now()) {
   if (!gh) return ""; const n = today(gh.repos, now), old = isStale(gh, now), at = ms(gh.fetched), when = !at ? "" : dayKey(at) === dayKey(now) ? clock(at) : ago(at, now).replace(/^on /, "");
-  const first = old ? (when ? `As of ${when}.` : "") : n ? `${n} updated today.` : "Quiet today.";
+  const first = old ? (when ? end(`As of ${when}`) : "") : n ? `${n} updated today.` : "Quiet today.";
   return [first, gh.source === "public" ? "Only your public repos: GitHub did not let your PC in." : "", gh.why && (gh.error || gh.stale || gh.source === "public") ? `${gh.why[0].toUpperCase()}${gh.why.slice(1).replace(/[.]$/, "")}.` : ""].filter(Boolean).join(" ");
 }
 /** the small facts of one repo in one sentence each */

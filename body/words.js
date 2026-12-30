@@ -4,7 +4,10 @@ export const DAY = 86400e3;
 export const ms = (t) => (typeof t === "number" ? (t < 2e10 ? t * 1000 : t) : Date.parse(t || "")) || 0;
 const two = (n) => String(n).padStart(2, "0");
 export const dayKey = (t) => { const d = new Date(ms(t)); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
-export const clock = (t) => { const d = new Date(ms(t)); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
+/** "7:05 p.m.", never the 24-hour clock */
+export const clock = (t, lang = "en") => { const d = new Date(ms(t)), h = d.getHours(); return `${h % 12 || 12}:${two(d.getMinutes())} ${lang === "ar" ? (h < 12 ? "ص" : "م") : h < 12 ? "a.m." : "p.m."}`; };
+/** a sentence that may end with a time: "p.m." brings its full stop along */
+export const end = (s) => (s.endsWith(".") ? s : `${s}.`);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const date = (t) => { const d = new Date(ms(t)); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 /** "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", then "on 3 Dec". A sentence around it must read right with every one of them */
