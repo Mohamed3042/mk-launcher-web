@@ -6,7 +6,7 @@ export const TABS = [["", "Everywhere", "", ""], ["tar", "Tar", "ink", "ink/"], 
 export const pageOf = (tab) => TABS.find(([t]) => t === tab)?.[2] || "";
 export const nameOf = (page) => TABS.find((t) => t[2] === page)?.[1] || "";
 export const ROWS = [["wall", "The wall"], ["panels", "Five panels"], ["reel", "The reel"], ["strip", "Cinema strip"]];
-export const MOST = 14; // so many tricks play one after the other
+export const MOST = 40; // so many tricks play one after the other
 
 /** what an address means: { tab, page, one, view }. page = something that stands instead of the wall */
 export function where(sub) {
