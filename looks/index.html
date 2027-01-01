@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Looks</title>
+  <meta name="description" content="Try letters, colours and words on your own apps, and keep what you like.">
+  <meta name="color-scheme" content="dark">
+  <meta name="mkl-version" content="9d3808b95b">
+  <meta name="theme-color" content="#050607">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Looks">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/anybody-wdth.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../matter/skin.css">
+  <link rel="stylesheet" href="looks.css">
+  <script type="module" src="looks.js"></script>
+</head>
+<body>
+  <!-- His apps, alive, and under his thumb what can be changed. The apps' names and pages come from his PC (/api/looks), never from here. -->
+  <div id="scroll"><main id="page" tabindex="-1"></main><div id="screens"></div></div>
+  <div id="over"></div>
+  <p id="told" role="status" aria-live="polite"></p>
+  <script src="../life.js"></script>
+  <noscript><p>Looks needs JavaScript.</p></noscript>
+</body>
+</html>

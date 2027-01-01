@@ -2,7 +2,7 @@
 // Paths are relative to this file, so the same worker runs on the PC (/) and on GitHub Pages (/mk-launcher-web/).
 // It keeps only the public shell: never the API, never GitHub, never a request that carries a key.
 // FILES and STAMP are written by tools/shell.mjs (a test fails when they are old): another stamp = another version = a new worker.
-const STAMP = "c538d89c1a";
+const STAMP = "9d3808b95b";
 const SHELLS = "mkl-shell-v25-", SHELL = SHELLS + STAMP;
 const SHOTS = "mkl-shots-v1", PAGES = "mkl-pages-v1";
 const OURS = ["mkl-shell-", "mkl-shots-", "mkl-pages-"]; // other apps on the same origin (MK Cinema on Pages) keep their caches
@@ -16,18 +16,19 @@ const FILES = [
   "./body/row.js", "./body/slit.js", "./body/store.js", "./body/tear.js", "./body/things.js", "./body/type.css", "./body/vein.js", "./body/version.js", "./body/voice.js",
   "./body/words.js", "./body/world.js", "./changes-rules.js", "./cinema-rules.js", "./first.js", "./fonts/anybody-wdth.woff2", "./fonts/kufi-arabic.woff2",
   "./host-rules.js", "./icons/apple-touch-icon.png", "./icons/icon.svg", "./icons/news-apple-touch-icon.png", "./icons/news.svg", "./index.html", "./life.js",
-  "./main.js", "./manifest.webmanifest", "./matter/changed.js", "./matter/coat.js", "./matter/films.js", "./matter/flank-places.js", "./matter/flank.js",
-  "./matter/gl.js", "./matter/home.js", "./matter/host.js", "./matter/leather.js", "./matter/main.js", "./matter/news.js", "./matter/passage.js", "./matter/pc.js",
-  "./matter/places.js", "./matter/plans.js", "./matter/settings.js", "./matter/shaders.js", "./matter/skin.css", "./matter/skin.js", "./matter/spikes.js",
-  "./matter/stage.js", "./matter/tear.js", "./matter/thing.js", "./matter/things.js", "./matter/water.js", "./news/art/agents.jpg", "./news/art/claude-code.jpg",
-  "./news/art/claude.jpg", "./news/art/default.jpg", "./news/art/models.jpg", "./news/art/open.jpg", "./news/art/outage.jpg", "./news/art/papers.jpg",
-  "./news/art/prices.jpg", "./news/art/releases.jpg", "./news/art/repos.jpg", "./news/art/status.jpg", "./news/art/video.jpg", "./news/art/voice.jpg", "./news/block.js",
-  "./news/data.js", "./news/guests.js", "./news/hems.js", "./news/index.html", "./news/invite.js", "./news/manifest.webmanifest", "./news/news.css", "./news/news.js",
-  "./news/pages.js", "./news/pick.js", "./news/prices.js", "./news/reels-prefs.js", "./news/reels.js", "./news/settings.js", "./news/story.js", "./news/ten.js",
-  "./news/where.js", "./plans-rules.js", "./public-site.js", "./rooms/changed-rules.js", "./rooms/changed.js", "./rooms/connect.js", "./rooms/films-rules.js",
-  "./rooms/films.js", "./rooms/home.js", "./rooms/pc-rules.js", "./rooms/pc.js", "./rooms/plans-edits.js", "./rooms/plans-page.js", "./rooms/plans.js",
-  "./rooms/portfolio-places-rules.js", "./rooms/portfolio-places.js", "./rooms/portfolio-rules.js", "./rooms/portfolio.js", "./rooms/repos-rules.js", "./rooms/repos.js",
-  "./rooms/settings-rules.js", "./rooms/settings.js", "./rooms/thing.js", "./scenes-rules.js", "./sheets-rules.js", "./source.js", "./waiting/index.html",
+  "./looks/draft.js", "./looks/frame.js", "./looks/index.html", "./looks/looks.css", "./looks/looks.js", "./main.js", "./manifest.webmanifest", "./matter/changed.js",
+  "./matter/coat.js", "./matter/films.js", "./matter/flank-places.js", "./matter/flank.js", "./matter/gl.js", "./matter/home.js", "./matter/host.js",
+  "./matter/leather.js", "./matter/main.js", "./matter/news.js", "./matter/passage.js", "./matter/pc.js", "./matter/places.js", "./matter/plans.js",
+  "./matter/settings.js", "./matter/shaders.js", "./matter/skin.css", "./matter/skin.js", "./matter/spikes.js", "./matter/stage.js", "./matter/tear.js",
+  "./matter/thing.js", "./matter/things.js", "./matter/water.js", "./news/art/agents.jpg", "./news/art/claude-code.jpg", "./news/art/claude.jpg",
+  "./news/art/default.jpg", "./news/art/models.jpg", "./news/art/open.jpg", "./news/art/outage.jpg", "./news/art/papers.jpg", "./news/art/prices.jpg",
+  "./news/art/releases.jpg", "./news/art/repos.jpg", "./news/art/status.jpg", "./news/art/video.jpg", "./news/art/voice.jpg", "./news/block.js", "./news/data.js",
+  "./news/guests.js", "./news/hems.js", "./news/index.html", "./news/invite.js", "./news/manifest.webmanifest", "./news/news.css", "./news/news.js", "./news/pages.js",
+  "./news/pick.js", "./news/prices.js", "./news/reels-prefs.js", "./news/reels.js", "./news/settings.js", "./news/story.js", "./news/ten.js", "./news/where.js",
+  "./plans-rules.js", "./public-site.js", "./rooms/changed-rules.js", "./rooms/changed.js", "./rooms/connect.js", "./rooms/films-rules.js", "./rooms/films.js",
+  "./rooms/home.js", "./rooms/pc-rules.js", "./rooms/pc.js", "./rooms/plans-edits.js", "./rooms/plans-page.js", "./rooms/plans.js", "./rooms/portfolio-places-rules.js",
+  "./rooms/portfolio-places.js", "./rooms/portfolio-rules.js", "./rooms/portfolio.js", "./rooms/repos-rules.js", "./rooms/repos.js", "./rooms/settings-rules.js",
+  "./rooms/settings.js", "./rooms/thing.js", "./scenes-rules.js", "./sheets-rules.js", "./source.js", "./waiting/index.html",
 ];
 const ROOT = new URL("./", self.location).pathname;
 

@@ -11,6 +11,7 @@ export const PLACES = {
   pc: { name: "PC", key: "KeyP", word: true, tall: true, needs: ["pc", "apps", "status", "history"], file: () => import("../rooms/pc.js") },
   plans: { name: "Plans", key: "KeyL", more: true, needs: ["plans"], file: () => import("../rooms/plans.js") },
   portfolio: { name: "Portfolio", key: "KeyO", more: true, needs: [], file: () => import("../rooms/portfolio.js") }, // it asks the PC itself: nobody else needs its list
+  looks: { name: "Looks", key: "KeyK", more: true, needs: [], page: "looks/" }, // his own apps, to try letters and colours on: a page of its own
   settings: { name: "Settings", key: "KeyS", more: true, needs: ["health", "apps"], file: () => import("../rooms/settings.js") },
   thing: { name: "", needs: ["apps", "status", "overview", "shots", "history", "github"], file: () => import("../rooms/thing.js"), under: "home" },
   connect: { name: "Connect", needs: [], only: true, file: () => import("../rooms/connect.js"), backup: true },
